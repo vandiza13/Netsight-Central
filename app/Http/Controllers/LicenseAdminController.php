@@ -129,14 +129,22 @@ class LicenseAdminController extends Controller
 
         $validated = $validator->validated();
         $maxRouters = $validated['max_routers'] ?? 5;
+        $newExpiry = Carbon::parse($validated['expires_at']);
 
-        $license->update([
+        $updateData = [
             'customer_name' => $validated['customer_name'],
             'target_domain' => $validated['target_domain'],
             'target_ip' => $validated['target_ip'] ?? null,
             'max_routers' => $maxRouters,
-            'expires_at' => Carbon::parse($validated['expires_at']),
-        ]);
+            'expires_at' => $newExpiry,
+        ];
+
+        // Automatically reactivate if the license was expired but the new date is in the future
+        if ($license->status === 'expired' && $newExpiry->isFuture()) {
+            $updateData['status'] = 'active';
+        }
+
+        $license->update($updateData);
 
         return redirect()->route('admin.licenses.index')->with('success', "License updated successfully for {$license->customer_name}!");
     }
