@@ -297,7 +297,7 @@
                                                     {{ $license->status === 'active' ? 'Suspend' : 'Activate' }}
                                                 </button>
                                                 <!-- Edit Button -->
-                                                <button onclick="openEditModal({{ htmlspecialchars(json_encode($license)) }})" 
+                                                <button onclick="openEditModal({{ $license }})" 
                                                         class="inline-flex items-center px-3 py-1.5 bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/20 hover:border-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg text-xs font-semibold transition-all duration-150">
                                                     Edit
                                                 </button>
