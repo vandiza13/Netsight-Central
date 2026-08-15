@@ -164,7 +164,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
             <!-- Left Side: Create Form Card -->
             <div class="lg:col-span-1">
-                <div class="bg-[#0f172a] p-6 rounded-2xl border border-gray-800 shadow-xl sticky top-24">
+                <div class="bg-[#0f172a] p-6 rounded-2xl border border-gray-800 shadow-xl sticky top-24 overflow-y-auto max-h-[calc(100vh-7rem)]">
                     <h2 class="text-lg font-bold text-white mb-6 flex items-center">
                         <svg class="w-5 h-5 mr-2 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"></path>
