@@ -110,4 +110,43 @@ class LicenseAdminController extends Controller
             'message' => "Validity extended by 30 days for {$license->customer_name}!"
         ]);
     }
+
+    public function update(Request $request, $id)
+    {
+        $license = License::findOrFail($id);
+
+        $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
+            'customer_name' => 'required|string|max:255',
+            'target_domain' => 'required|string|max:255',
+            'target_ip' => 'nullable|string|max:45',
+            'max_routers' => 'nullable|integer|min:1',
+            'expires_at' => 'required|date',
+        ]);
+
+        if ($validator->fails()) {
+            return redirect()->back()->withErrors($validator)->withInput();
+        }
+
+        $validated = $validator->validated();
+        $maxRouters = $validated['max_routers'] ?? 5;
+
+        $license->update([
+            'customer_name' => $validated['customer_name'],
+            'target_domain' => $validated['target_domain'],
+            'target_ip' => $validated['target_ip'] ?? null,
+            'max_routers' => $maxRouters,
+            'expires_at' => Carbon::parse($validated['expires_at']),
+        ]);
+
+        return redirect()->route('admin.licenses.index')->with('success', "License updated successfully for {$license->customer_name}!");
+    }
+
+    public function destroy($id)
+    {
+        $license = License::findOrFail($id);
+        $name = $license->customer_name;
+        $license->delete();
+
+        return redirect()->route('admin.licenses.index')->with('success', "License for {$name} deleted successfully!");
+    }
 }

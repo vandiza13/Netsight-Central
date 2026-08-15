@@ -296,11 +296,20 @@
                                                         class="inline-flex items-center px-3 py-1.5 border border-gray-700 hover:border-gray-600 rounded-lg text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition-all duration-150">
                                                     {{ $license->status === 'active' ? 'Suspend' : 'Activate' }}
                                                 </button>
-                                                <!-- Extend Validity (+30 days) -->
-                                                <button onclick="extendValidity({{ $license->id }})" 
-                                                        class="inline-flex items-center px-3 py-1.5 bg-indigo-600/10 hover:bg-indigo-600/20 border border-indigo-500/20 hover:border-indigo-500/30 text-indigo-400 hover:text-indigo-300 rounded-lg text-xs font-semibold transition-all duration-150">
-                                                    +30 Days
+                                                <!-- Edit Button -->
+                                                <button onclick="openEditModal({{ htmlspecialchars(json_encode($license)) }})" 
+                                                        class="inline-flex items-center px-3 py-1.5 bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/20 hover:border-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg text-xs font-semibold transition-all duration-150">
+                                                    Edit
                                                 </button>
+                                                <!-- Delete Button -->
+                                                <form action="{{ route('admin.licenses.destroy', $license->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this license?');" class="inline-block m-0">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button type="submit" 
+                                                            class="inline-flex items-center px-3 py-1.5 bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/20 hover:border-rose-500/30 text-rose-400 hover:text-rose-300 rounded-lg text-xs font-semibold transition-all duration-150">
+                                                        Delete
+                                                    </button>
+                                                </form>
                                             </div>
                                         </td>
                                     </tr>
@@ -325,6 +334,47 @@
         </div>
     </main>
 
+    <!-- Edit Modal -->
+    <div id="edit-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" onclick="closeEditModal()"></div>
+        <div class="bg-[#0f172a] p-6 rounded-2xl border border-gray-800 shadow-2xl relative z-10 w-full max-w-md transform transition-all">
+            <h2 class="text-lg font-bold text-white mb-6">Edit License</h2>
+            <form id="edit-form" method="POST" class="space-y-4">
+                @csrf
+                @method('PUT')
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer / ISP Name</label>
+                    <input type="text" name="customer_name" id="edit_customer_name" required 
+                           class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target Domain</label>
+                    <input type="text" name="target_domain" id="edit_target_domain" required 
+                           class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target IP (Optional)</label>
+                    <input type="text" name="target_ip" id="edit_target_ip" 
+                           class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Max Monitored Routers</label>
+                    <input type="number" name="max_routers" id="edit_max_routers" min="1" required 
+                           class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Expiration Date</label>
+                    <input type="date" name="expires_at" id="edit_expires_at" required 
+                           class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
+                </div>
+                <div class="flex space-x-3 mt-6">
+                    <button type="button" onclick="closeEditModal()" class="flex-1 px-4 py-2.5 border border-gray-700 hover:bg-gray-800 text-gray-300 rounded-xl text-sm font-semibold transition-colors">Cancel</button>
+                    <button type="submit" class="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition-colors">Save Changes</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Toast Notifications Area -->
     <div id="toast-container" class="fixed bottom-5 right-5 space-y-3 z-50"></div>
 
@@ -332,6 +382,23 @@
     <script>
         // Global AJAX setup with CSRF Token
         const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        // Modal Functions
+        function openEditModal(license) {
+            const modal = document.getElementById('edit-modal');
+            const form = document.getElementById('edit-form');
+            form.action = `/admin/licenses/${license.id}`;
+            document.getElementById('edit_customer_name').value = license.customer_name;
+            document.getElementById('edit_target_domain').value = license.target_domain;
+            document.getElementById('edit_target_ip').value = license.target_ip || '';
+            document.getElementById('edit_max_routers').value = license.max_routers;
+            document.getElementById('edit_expires_at').value = license.expires_at.substring(0, 10);
+            modal.classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.add('hidden');
+        }
 
         // Copy to clipboard helper
         function copyToClipboard(text) {

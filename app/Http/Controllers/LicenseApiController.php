@@ -52,9 +52,27 @@ class LicenseApiController extends Controller
         $license->last_ping_at = now();
         $license->save();
 
-        return response()->json([
+        $payload = [
             'status' => 'valid',
-            'max_routers' => $license->max_routers
-        ], 200);
+            'max_routers' => $license->max_routers,
+            'timestamp' => time(),
+        ];
+
+        // Sign the payload with Private Key (if configured)
+        $privateKeyPath = storage_path('keys/private.key');
+        if (file_exists($privateKeyPath)) {
+            $privateKey = file_get_contents($privateKeyPath);
+            $dataToSign = json_encode([
+                'status' => $payload['status'],
+                'max_routers' => $payload['max_routers'],
+                'timestamp' => $payload['timestamp']
+            ]);
+            
+            if (openssl_sign($dataToSign, $signature, $privateKey, OPENSSL_ALGO_SHA256)) {
+                $payload['signature'] = base64_encode($signature);
+            }
+        }
+
+        return response()->json($payload, 200);
     }
 }
