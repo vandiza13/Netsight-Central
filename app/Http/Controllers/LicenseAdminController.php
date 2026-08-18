@@ -39,7 +39,7 @@ class LicenseAdminController extends Controller
         ]);
 
         if ($validator->fails()) {
-            dd('VALIDATION FAILED:', $validator->errors()->all(), 'YOUR INPUT:', $request->all());
+            return redirect()->back()->withErrors($validator)->withInput();
         }
 
         $validated = $validator->validated();
@@ -57,7 +57,7 @@ class LicenseAdminController extends Controller
                 'expires_at' => Carbon::parse($validated['expires_at']),
             ]);
         } catch (\Exception $e) {
-            dd('DATABASE ERROR:', $e->getMessage());
+            return redirect()->back()->withErrors(['error' => 'Database Error: ' . $e->getMessage()])->withInput();
         }
 
         return redirect()->route('admin.licenses.index')->with('success', "License created successfully for {$license->customer_name}!");
