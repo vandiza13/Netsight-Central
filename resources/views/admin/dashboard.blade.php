@@ -367,6 +367,15 @@
                     <input type="date" name="expires_at" id="edit_expires_at" required 
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">License Status</label>
+                    <select name="status" id="edit_status" required 
+                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors appearance-none">
+                        <option value="active">Active</option>
+                        <option value="suspended">Suspended</option>
+                        <option value="expired">Expired</option>
+                    </select>
+                </div>
                 <div class="flex space-x-3 mt-6">
                     <button type="button" onclick="closeEditModal()" class="flex-1 px-4 py-2.5 border border-gray-700 hover:bg-gray-800 text-gray-300 rounded-xl text-sm font-semibold transition-colors">Cancel</button>
                     <button type="submit" class="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-sm font-semibold transition-colors">Save Changes</button>
@@ -393,6 +402,7 @@
             document.getElementById('edit_target_ip').value = license.target_ip || '';
             document.getElementById('edit_max_routers').value = license.max_routers;
             document.getElementById('edit_expires_at').value = license.expires_at.substring(0, 10);
+            document.getElementById('edit_status').value = license.status;
             modal.classList.remove('hidden');
         }
 

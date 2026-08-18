@@ -121,6 +121,7 @@ class LicenseAdminController extends Controller
             'target_ip' => 'nullable|string|max:45',
             'max_routers' => 'nullable|integer|min:1',
             'expires_at' => 'required|date',
+            'status' => 'required|in:active,suspended,expired',
         ]);
 
         if ($validator->fails()) {
@@ -137,11 +138,12 @@ class LicenseAdminController extends Controller
             'target_ip' => $validated['target_ip'] ?? null,
             'max_routers' => $maxRouters,
             'expires_at' => $newExpiry,
+            'status' => $validated['status'],
         ];
 
-        // Automatically reactivate if the license was expired but the new date is in the future
-        if ($license->status === 'expired' && $newExpiry->isFuture()) {
-            $updateData['status'] = 'active';
+        // Automatic safety logic: If they try to set it as active but the date is in the past, force it to expired
+        if ($updateData['status'] === 'active' && $newExpiry->isPast()) {
+            $updateData['status'] = 'expired';
         }
 
         $license->update($updateData);
