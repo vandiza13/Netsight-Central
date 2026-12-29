@@ -16,13 +16,17 @@ class LicenseAdminController extends Controller
             ->where('expires_at', '<', now())
             ->update(['status' => 'expired']);
 
-        $licenses = License::orderBy('created_at', 'desc')->get();
+        $licenses = License::with('trialRequest')->orderBy('created_at', 'desc')->get();
 
         $stats = [
             'total' => $licenses->count(),
             'active' => $licenses->where('status', 'active')->count(),
             'suspended' => $licenses->where('status', 'suspended')->count(),
             'expired' => $licenses->where('status', 'expired')->count(),
+            'trial_active' => $licenses->where('trial_state', 'active')->count(),
+            'trial_not_activated' => $licenses->where('trial_state', 'not_activated')->count(),
+            'trial_expired' => $licenses->where('trial_state', 'expired')->count(),
+            'converted' => $licenses->where('trial_state', 'converted')->count(),
         ];
 
         return view('admin.dashboard', compact('licenses', 'stats'));
@@ -50,7 +54,8 @@ class LicenseAdminController extends Controller
             $license = License::create([
                 'customer_name' => $validated['customer_name'],
                 'license_key' => LicenseGenerator::generate(),
-                'target_domain' => $validated['target_domain'],
+                'plan' => 'paid',
+                'target_domain' => $validated['target_domain'] ?? null,
                 'target_ip' => $validated['target_ip'] ?? null,
                 'max_routers' => $maxRouters,
                 'status' => 'active',
@@ -67,10 +72,14 @@ class LicenseAdminController extends Controller
     {
         $license = License::findOrFail($id);
 
+        if ($license->status === 'revoked') {
+            return response()->json(['success' => false, 'message' => 'Lisensi sudah dicabut.'], 422);
+        }
+
         if ($license->status === 'active') {
             $license->status = 'suspended';
         } else {
-            if ($license->expires_at->isPast()) {
+            if ($license->expires_at?->isPast()) {
                 $license->expires_at = now()->addDays(30);
             }
             $license->status = 'active';
@@ -81,8 +90,8 @@ class LicenseAdminController extends Controller
         return response()->json([
             'success' => true,
             'status' => $license->status,
-            'expires_at' => $license->expires_at->format('Y-m-d H:i:s'),
-            'formatted_expires_at' => $license->expires_at->format('M d, Y'),
+            'expires_at' => $license->expires_at?->format('Y-m-d H:i:s'),
+            'formatted_expires_at' => $license->expires_at?->format('M d, Y') ?? ($license->plan === 'trial' && !$license->first_activated_at ? 'Belum aktif' : 'Lifetime'),
             'message' => "License status updated to {$license->status}!"
         ]);
     }
@@ -91,8 +100,15 @@ class LicenseAdminController extends Controller
     {
         $license = License::findOrFail($id);
 
+        if ($license->expires_at === null) {
+            return response()->json([
+                'success' => false,
+                'message' => $license->plan === 'trial' ? 'Trial belum aktif.' : 'Lisensi lifetime.',
+            ], 422);
+        }
+
         $currentExpiry = $license->expires_at;
-        $newExpiry = $currentExpiry->isPast() ? now()->addDays(30) : $currentExpiry->addDays(30);
+        $newExpiry = $currentExpiry->isPast() ? now()->addDays(30) : $currentExpiry->copy()->addDays(30);
 
         $license->expires_at = $newExpiry;
 
@@ -117,11 +133,11 @@ class LicenseAdminController extends Controller
 
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'customer_name' => 'required|string|max:255',
-            'target_domain' => 'required|string|max:255',
+            'target_domain' => 'nullable|string|max:255',
             'target_ip' => 'nullable|string|max:45',
             'max_routers' => 'nullable|integer|min:1',
-            'expires_at' => 'required|date',
-            'status' => 'required|in:active,suspended,expired',
+            'expires_at' => 'nullable|date',
+            'status' => 'required|in:active,suspended,expired,revoked',
         ]);
 
         if ($validator->fails()) {
@@ -130,11 +146,11 @@ class LicenseAdminController extends Controller
 
         $validated = $validator->validated();
         $maxRouters = $validated['max_routers'] ?? 5;
-        $newExpiry = Carbon::parse($validated['expires_at']);
+        $newExpiry = filled($validated['expires_at'] ?? null) ? Carbon::parse($validated['expires_at']) : null;
 
         $updateData = [
             'customer_name' => $validated['customer_name'],
-            'target_domain' => $validated['target_domain'],
+            'target_domain' => $validated['target_domain'] ?? null,
             'target_ip' => $validated['target_ip'] ?? null,
             'max_routers' => $maxRouters,
             'expires_at' => $newExpiry,
@@ -142,13 +158,39 @@ class LicenseAdminController extends Controller
         ];
 
         // Automatic safety logic: If they try to set it as active but the date is in the past, force it to expired
-        if ($updateData['status'] === 'active' && $newExpiry->isPast()) {
+        if ($updateData['status'] === 'active' && $newExpiry?->isPast()) {
             $updateData['status'] = 'expired';
         }
 
         $license->update($updateData);
 
         return redirect()->route('admin.licenses.index')->with('success', "License updated successfully for {$license->customer_name}!");
+    }
+
+    public function revoke($id)
+    {
+        $license = License::findOrFail($id);
+        $license->update(['status' => 'revoked']);
+
+        return redirect()->route('admin.licenses.index')->with('success', 'Lisensi dicabut.');
+    }
+
+    public function convertToPaid($id)
+    {
+        $license = License::findOrFail($id);
+
+        if ($license->plan !== 'trial') {
+            return redirect()->back()->withErrors(['error' => 'Lisensi bukan trial.']);
+        }
+
+        $license->update([
+            'plan' => 'paid',
+            'status' => 'active',
+            'expires_at' => null,
+            'converted_at' => now(),
+        ]);
+
+        return redirect()->route('admin.licenses.index')->with('success', 'Trial jadi paid lifetime.');
     }
 
     public function destroy($id)

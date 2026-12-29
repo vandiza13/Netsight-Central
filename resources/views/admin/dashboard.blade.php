@@ -160,6 +160,10 @@
             </div>
         </div>
 
+        <div class="mb-6 text-sm text-gray-400">
+            Trial aktif {{ $stats['trial_active'] ?? 0 }} · Belum aktif {{ $stats['trial_not_activated'] ?? 0 }} · Habis {{ $stats['trial_expired'] ?? 0 }} · Konversi {{ $stats['converted'] ?? 0 }}
+        </div>
+
         <!-- Split Grid (Form & Table) -->
         <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
             <!-- Left Side: Create Form Card -->
@@ -175,30 +179,30 @@
                         @csrf
                         <div>
                             <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer / ISP Name</label>
-                            <input type="text" name="customer_name" required placeholder="e.g. Jaringan Jaya Pratama" 
+                            <input type="text" name="customer_name" required placeholder="e.g. Jaringan Jaya Pratama"
                                    class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target Domain</label>
-                            <input type="text" name="target_domain" required placeholder="e.g. netsight.jaya.net" 
+                            <input type="text" name="target_domain" required placeholder="e.g. netsight.jaya.net"
                                    class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target IP (Optional)</label>
-                            <input type="text" name="target_ip" placeholder="e.g. 103.155.22.4" 
+                            <input type="text" name="target_ip" placeholder="e.g. 103.155.22.4"
                                    class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Max Monitored Routers</label>
-                            <input type="number" name="max_routers" value="5" min="1" required 
+                            <input type="number" name="max_routers" value="5" min="1" required
                                    class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Expiration Date</label>
-                            <input type="date" name="expires_at" required 
+                            <input type="date" name="expires_at" required
                                    class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                         </div>
-                        <button type="submit" 
+                        <button type="submit"
                                 class="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-semibold py-3 px-4 rounded-xl transition-all duration-200 shadow-lg shadow-indigo-600/20 hover:shadow-indigo-600/30 flex items-center justify-center space-x-2 mt-2">
                             <span>Generate License Key</span>
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -241,7 +245,7 @@
                                                 <svg class="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path>
                                                 </svg>
-                                                <span>{{ $license->target_domain }}</span>
+                                                <span>{{ $license->target_domain ?: '-' }}</span>
                                                 @if($license->target_ip)
                                                     <span class="text-gray-600">•</span>
                                                     <span>{{ $license->target_ip }}</span>
@@ -270,8 +274,14 @@
                                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 uppercase tracking-wider">Active</span>
                                             @elseif($license->status === 'suspended')
                                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20 uppercase tracking-wider">Suspended</span>
+                                            @elseif($license->status === 'revoked')
+                                                <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 uppercase tracking-wider">Revoked</span>
                                             @else
                                                 <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20 uppercase tracking-wider">Expired</span>
+                                            @endif
+                                            <span class="text-xs block text-gray-400 mt-1">{{ $license->trial_state_label }}</span>
+                                            @if($license->trialRequest)
+                                                <span class="text-xs block text-gray-500">{{ $license->trialRequest->email }} · {{ $license->trialRequest->whatsapp }} · email {{ $license->trialRequest->email_status }}</span>
                                             @endif
                                         </td>
                                         <!-- Last Verification Ping -->
@@ -285,27 +295,43 @@
                                         </td>
                                         <!-- Expires At -->
                                         <td class="px-6 py-4 whitespace-nowrap text-sm font-medium" id="expiry-cell-{{ $license->id }}">
-                                            <span class="text-white">{{ $license->expires_at->format('M d, Y') }}</span>
-                                            <span class="text-xs block text-gray-400 font-normal mt-0.5">{{ $license->expires_at->diffForHumans() }}</span>
+                                            @if($license->expires_at)
+                                                <span class="text-white">{{ $license->expires_at->format('M d, Y') }}</span>
+                                                <span class="text-xs block text-gray-400 font-normal mt-0.5">{{ $license->expires_at->diffForHumans() }}</span>
+                                            @else
+                                                <span class="text-white">{{ $license->plan === 'trial' ? 'Belum aktif' : 'Lifetime' }}</span>
+                                            @endif
                                         </td>
                                         <!-- Quick Actions -->
                                         <td class="px-6 py-4 whitespace-nowrap text-center">
                                             <div class="flex items-center justify-center space-x-2">
                                                 <!-- Toggle Status -->
-                                                <button id="toggle-btn-{{ $license->id }}" onclick="toggleStatus({{ $license->id }})" 
+                                                <button id="toggle-btn-{{ $license->id }}" onclick="toggleStatus({{ $license->id }})"
                                                         class="inline-flex items-center px-3 py-1.5 border border-gray-700 hover:border-gray-600 rounded-lg text-xs font-semibold text-gray-300 hover:text-white hover:bg-gray-800 transition-all duration-150">
                                                     {{ $license->status === 'active' ? 'Suspend' : 'Activate' }}
                                                 </button>
                                                 <!-- Edit Button -->
-                                                <button onclick="openEditModal({{ $license }})" 
+                                                <button onclick="openEditModal({{ $license }})"
                                                         class="inline-flex items-center px-3 py-1.5 bg-blue-600/10 hover:bg-blue-600/20 border border-blue-500/20 hover:border-blue-500/30 text-blue-400 hover:text-blue-300 rounded-lg text-xs font-semibold transition-all duration-150">
                                                     Edit
                                                 </button>
+                                                @if($license->plan === 'trial')
+                                                    <form action="{{ route('admin.licenses.convert-to-paid', $license->id) }}" method="POST" class="inline-block m-0">
+                                                        @csrf
+                                                        <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-emerald-600/10 hover:bg-emerald-600/20 border border-emerald-500/20 text-emerald-400 rounded-lg text-xs font-semibold">Paid</button>
+                                                    </form>
+                                                @endif
+                                                @if($license->status !== 'revoked')
+                                                    <form action="{{ route('admin.licenses.revoke', $license->id) }}" method="POST" onsubmit="return confirm('Cabut lisensi?');" class="inline-block m-0">
+                                                        @csrf
+                                                        <button type="submit" class="inline-flex items-center px-3 py-1.5 bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/20 text-rose-400 rounded-lg text-xs font-semibold">Revoke</button>
+                                                    </form>
+                                                @endif
                                                 <!-- Delete Button -->
                                                 <form action="{{ route('admin.licenses.destroy', $license->id) }}" method="POST" onsubmit="return confirm('Are you sure you want to delete this license?');" class="inline-block m-0">
                                                     @csrf
                                                     @method('DELETE')
-                                                    <button type="submit" 
+                                                    <button type="submit"
                                                             class="inline-flex items-center px-3 py-1.5 bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/20 hover:border-rose-500/30 text-rose-400 hover:text-rose-300 rounded-lg text-xs font-semibold transition-all duration-150">
                                                         Delete
                                                     </button>
@@ -344,36 +370,37 @@
                 @method('PUT')
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Customer / ISP Name</label>
-                    <input type="text" name="customer_name" id="edit_customer_name" required 
+                    <input type="text" name="customer_name" id="edit_customer_name" required
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target Domain</label>
-                    <input type="text" name="target_domain" id="edit_target_domain" required 
+                    <input type="text" name="target_domain" id="edit_target_domain"
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Target IP (Optional)</label>
-                    <input type="text" name="target_ip" id="edit_target_ip" 
+                    <input type="text" name="target_ip" id="edit_target_ip"
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Max Monitored Routers</label>
-                    <input type="number" name="max_routers" id="edit_max_routers" min="1" required 
+                    <input type="number" name="max_routers" id="edit_max_routers" min="1" required
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Expiration Date</label>
-                    <input type="date" name="expires_at" id="edit_expires_at" required 
+                    <input type="date" name="expires_at" id="edit_expires_at"
                            class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">License Status</label>
-                    <select name="status" id="edit_status" required 
+                    <select name="status" id="edit_status" required
                             class="w-full bg-[#0b0f19] border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-500 transition-colors appearance-none">
                         <option value="active">Active</option>
                         <option value="suspended">Suspended</option>
                         <option value="expired">Expired</option>
+                        <option value="revoked">Revoked</option>
                     </select>
                 </div>
                 <div class="flex space-x-3 mt-6">
@@ -398,10 +425,10 @@
             const form = document.getElementById('edit-form');
             form.action = `/admin/licenses/${license.id}`;
             document.getElementById('edit_customer_name').value = license.customer_name;
-            document.getElementById('edit_target_domain').value = license.target_domain;
+            document.getElementById('edit_target_domain').value = license.target_domain || '';
             document.getElementById('edit_target_ip').value = license.target_ip || '';
             document.getElementById('edit_max_routers').value = license.max_routers;
-            document.getElementById('edit_expires_at').value = license.expires_at.substring(0, 10);
+            document.getElementById('edit_expires_at').value = license.expires_at ? license.expires_at.substring(0, 10) : '';
             document.getElementById('edit_status').value = license.status;
             modal.classList.remove('hidden');
         }
@@ -423,7 +450,7 @@
         function showToast(message, type = 'success') {
             const container = document.getElementById('toast-container');
             const toast = document.createElement('div');
-            
+
             // Set styles based on type
             let bgClass = 'bg-indigo-600/90 text-white';
             let borderClass = 'border-indigo-500';
@@ -490,7 +517,7 @@
                 if (data.success) {
                     // Update Toggle Button Text
                     btn.innerHTML = data.status === 'active' ? 'Suspend' : 'Activate';
-                    
+
                     // Update Status Badge Cell
                     const statusCell = document.getElementById(`status-cell-${id}`);
                     if (data.status === 'active') {
@@ -564,7 +591,7 @@
         function updateStats() {
             const table = document.getElementById('licenses-table-body');
             const badges = table.querySelectorAll('span.uppercase');
-            
+
             let active = 0;
             let suspended = 0;
             let expired = 0;
@@ -588,7 +615,7 @@
         function getRelativeTime(date) {
             const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
             const elapsed = date - new Date();
-            
+
             const units = {
                 day: 24 * 60 * 60 * 1000,
                 hour: 60 * 60 * 1000,

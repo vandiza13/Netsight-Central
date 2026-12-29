@@ -8,15 +8,13 @@ use Illuminate\Support\Str;
 class LicenseGenerator
 {
     /**
-     * Generate a unique license key in the format: NS-2026-XXXX-XXXX
-     * where XXXX-XXXX are random uppercase alphanumeric characters.
+     * Generate a unique license key in the format: NS-2026-XXXX-XXXX-XXXX-XXXX
      */
     public static function generate(): string
     {
         do {
-            $part1 = strtoupper(Str::random(4));
-            $part2 = strtoupper(Str::random(4));
-            $key = "NS-2026-{$part1}-{$part2}";
+            $parts = array_map(fn () => strtoupper(Str::random(4)), range(1, 4));
+            $key = 'NS-2026-' . implode('-', $parts);
         } while (License::where('license_key', $key)->exists());
 
         return $key;
