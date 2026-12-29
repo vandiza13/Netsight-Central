@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Jobs\SendTrialLicenseEmail;
 use App\Models\License;
+use App\Models\LicenseAuditLog;
+use App\Models\Plan;
+use App\Models\Product;
 use App\Models\TrialRequest;
 use App\Services\LicenseGenerator;
 use Illuminate\Database\QueryException;
@@ -16,12 +19,20 @@ use Illuminate\Support\Str;
 
 class TrialRequestController extends Controller
 {
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, ?string $productCode = null): JsonResponse
     {
         if (filled($request->input('website'))) {
             return response()->json(['message' => 'Trial siap.'], 201)
                 ->header('Cache-Control', 'no-store');
         }
+
+        $requestedProduct = strtolower(trim((string) ($productCode ?: $request->input('product_code', config('central.default_product', 'netsight')))));
+        $product = Product::with('plans')->where('code', $requestedProduct)->first();
+        if (! $product || ! $product->trial_enabled || $product->integration_status !== 'integrated') {
+            return response()->json(['message' => 'Trial produk ini belum tersedia.'], 422)
+                ->header('Cache-Control', 'no-store');
+        }
+        $trialPlan = $product->plans->firstWhere('code', 'trial');
 
         $businessName = trim((string) $request->input('business_name', ''));
         $email = Str::lower(trim((string) $request->input('email', '')));
@@ -44,7 +55,7 @@ class TrialRequestController extends Controller
             ], 422)->header('Cache-Control', 'no-store');
         }
 
-        $rateKey = 'trial-request:'.hash('sha256', $request->ip().'|'.$email);
+        $rateKey = 'trial-request:'.$product->code.':'.hash('sha256', $request->ip().'|'.$email);
         $maxAttempts = max(1, (int) config('netsight.trial_rate_limit', 5));
         if (RateLimiter::tooManyAttempts($rateKey, $maxAttempts)) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi nanti.'], 429)
@@ -59,9 +70,12 @@ class TrialRequestController extends Controller
                 ->header('Cache-Control', 'no-store');
         }
         $duplicate = TrialRequest::query()
-            ->where('email', $email)
-            ->orWhere('whatsapp', $whatsapp)
-            ->orWhere('business_name_normalized', $businessNormalized)
+            ->where('product_id', $product->id)
+            ->where(function ($query) use ($email, $whatsapp, $businessNormalized) {
+                $query->where('email', $email)
+                    ->orWhere('whatsapp', $whatsapp)
+                    ->orWhere('business_name_normalized', $businessNormalized);
+            })
             ->exists();
 
         if ($duplicate) {
@@ -78,11 +92,15 @@ class TrialRequestController extends Controller
                 $whatsapp,
                 $email,
                 $emailStatus,
-                $request
+                $request,
+                $product,
+                $trialPlan
             ) {
                 $license = License::create([
+                    'product_id' => $product->id,
+                    'plan_id' => $trialPlan?->id,
                     'customer_name' => $businessName,
-                    'license_key' => LicenseGenerator::generate(),
+                    'license_key' => LicenseGenerator::generate($product->key_prefix),
                     'plan' => 'trial',
                     'target_domain' => null,
                     'target_ip' => null,
@@ -92,6 +110,7 @@ class TrialRequestController extends Controller
                 ]);
 
                 $trialRequest = TrialRequest::create([
+                    'product_id' => $product->id,
                     'license_id' => $license->id,
                     'business_name' => $businessName,
                     'business_name_normalized' => $businessNormalized,
@@ -100,6 +119,11 @@ class TrialRequestController extends Controller
                     'email_status' => $emailStatus,
                     'ip_address' => $request->ip(),
                 ]);
+
+                LicenseAuditLog::record($license, 'trial.requested', [
+                    'product_code' => $product->code,
+                    'plan_code' => 'trial',
+                ], 'public', $request->ip());
 
                 return [$license, $trialRequest];
             });
@@ -126,8 +150,9 @@ class TrialRequestController extends Controller
 
         return response()->json([
             'message' => 'Trial siap.',
+            'product_code' => $product->code,
             'license_key' => $license->license_key,
-            'expires_after_activation_days' => (int) config('netsight.trial_days', 30),
+            'expires_after_activation_days' => (int) ($trialPlan?->trial_days ?: config('netsight.trial_days', 30)),
             'install_command' => $installCommand,
             'email_status' => $emailStatus,
         ], 201)->header('Cache-Control', 'no-store');

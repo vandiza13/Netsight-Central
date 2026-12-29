@@ -2,7 +2,7 @@
     <div class="card-top">
         <div>
             <div class="name">{{ $license->customer_name }}</div>
-            <div class="meta">{{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div>
+            <div class="meta">{{ $license->product_name }} · {{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div>
         </div>
         <span class="badge {{ $license->is_problem ? 'red' : ($license->trial_state === 'active' ? 'green' : ($license->trial_state === 'expired' ? 'amber' : 'blue')) }}">{{ $license->status_label }}</span>
     </div>

@@ -7,14 +7,13 @@ use Illuminate\Support\Str;
 
 class LicenseGenerator
 {
-    /**
-     * Generate a unique license key in the format: NS-2026-XXXX-XXXX-XXXX-XXXX
-     */
-    public static function generate(): string
+    public static function generate(string $prefix = 'NS'): string
     {
+        $prefix = strtoupper(preg_replace('/[^A-Z0-9]/', '', $prefix) ?: 'VD');
+
         do {
             $parts = array_map(fn () => strtoupper(Str::random(4)), range(1, 4));
-            $key = 'NS-2026-' . implode('-', $parts);
+            $key = $prefix.'-'.now()->format('Y').'-'.implode('-', $parts);
         } while (License::where('license_key', $key)->exists());
 
         return $key;

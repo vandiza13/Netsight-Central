@@ -3,17 +3,23 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Facades\Schema;
 
 class License extends Model
 {
     protected $fillable = [
+        'product_id',
+        'plan_id',
         'customer_name',
         'license_key',
         'plan',
         'target_domain',
         'target_ip',
         'max_routers',
+        'entitlements',
         'status',
         'installation_id',
         'first_activated_at',
@@ -29,23 +35,93 @@ class License extends Model
 
     protected $casts = [
         'max_routers' => 'integer',
+        'entitlements' => 'array',
         'first_activated_at' => 'datetime',
         'converted_at' => 'datetime',
         'last_ping_at' => 'datetime',
         'expires_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(function (License $license) {
+            if (! Schema::hasTable('products')) {
+                return;
+            }
+
+            if (! $license->product_id) {
+                $license->product_id = Product::where('code', 'netsight')->value('id');
+            }
+
+            if ($license->product_id && ! $license->plan_id) {
+                $license->plan_id = Plan::where('product_id', $license->product_id)
+                    ->where('code', $license->plan ?: 'paid')
+                    ->value('id');
+            }
+        });
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
+    }
+
+    public function planRecord(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class, 'plan_id');
+    }
+
+    public function activations(): HasMany
+    {
+        return $this->hasMany(LicenseActivation::class);
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(LicenseAuditLog::class)->latest();
+    }
+
     public function trialRequest(): HasOne
     {
         return $this->hasOne(TrialRequest::class);
     }
 
+    public function getProductCodeAttribute(): string
+    {
+        return $this->product?->code ?: 'netsight';
+    }
+
+    public function getProductNameAttribute(): string
+    {
+        return $this->product?->name ?: 'Netsight';
+    }
+
+    public function getPlanCodeAttribute(): string
+    {
+        return $this->planRecord?->code ?: ($this->plan ?: 'paid');
+    }
+
+    public function getEffectiveEntitlementsAttribute(): array
+    {
+        $entitlements = array_merge(
+            $this->planRecord?->entitlements ?? [],
+            $this->entitlements ?? []
+        );
+
+        if ($this->product_code === 'netsight') {
+            $entitlements['max_routers'] = (int) $this->max_routers;
+        }
+
+        return $entitlements;
+    }
+
     public function getMaskedLicenseKeyAttribute(): string
     {
         $key = (string) $this->license_key;
+        $prefix = strtoupper((string) ($this->product?->key_prefix ?: strtok($key, '-') ?: 'VD'));
         $suffix = substr($key, -4);
 
-        return $suffix === '' ? 'NS-••••' : 'NS-••••-'.$suffix;
+        return $suffix === '' ? $prefix.'-••••' : $prefix.'-••••-'.$suffix;
     }
 
     public function getIsExpiredAttribute(): bool

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>Netsight Central</title>
+    <title>Central Vandiza</title>
     <style>
         :root{color-scheme:dark;--bg:#070b14;--panel:#0d1526;--panel2:#111c31;--line:#22304d;--text:#f4f7fb;--muted:#93a4bd;--blue:#3b82f6;--blue2:#2563eb;--green:#34d399;--amber:#fbbf24;--red:#fb7185}
         *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -20,7 +20,7 @@
         .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px}
         .btn:hover{border-color:#38527d}.btn.primary{background:var(--blue2);border-color:var(--blue2)}.btn.good{color:var(--green)}.btn.danger{color:var(--red)}.btn.warn{color:var(--amber)}.btn.small{min-height:34px;padding:6px 10px;font-size:12px}
         .alert{border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;border:1px solid}.alert.ok{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35);color:#a7f3d0}.alert.err{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.35);color:#fecdd3}
-        .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+        .products{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}.products::-webkit-scrollbar{display:none}.product{flex:0 0 168px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px}.product.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.product strong{display:block;font-size:15px}.product span{display:block;color:var(--muted);font-size:12px;margin-top:4px}.product b{display:block;font-size:22px;margin-top:8px}.section-title{font-size:13px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:0 0 9px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
         .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-height:82px}.stat.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
         .stat span{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.stat strong{display:block;font-size:28px;margin-top:5px}.stat small{color:var(--muted)}
         .toolbar{display:grid;gap:10px;margin-bottom:12px}.search{display:flex;gap:8px}.search input{flex:1;min-width:0}
@@ -49,36 +49,49 @@
 <body>
 <header class="top">
     <div class="top-in">
-        <div class="brand"><div class="mark">N</div><div><strong>Netsight Central</strong><span>Lisensi</span></div></div>
+        <div class="brand"><div class="mark">V</div><div><strong>Central Vandiza</strong><span>Semua produk</span></div></div>
         <div class="online"><i></i>Online</div>
     </div>
 </header>
 
 <main class="wrap">
     <div class="head">
-        <div><h1>Lisensi</h1><div class="sub">{{ $stats['total'] }} total</div></div>
+        <div><h1>Lisensi</h1><div class="sub">{{ $stats['total'] }} lisensi{{ $product !== 'all' ? ' · '.$products->firstWhere('code',$product)?->name : ' · semua produk' }}</div></div>
         <button class="btn primary" type="button" data-open="create-modal">+ Lisensi</button>
     </div>
 
     @if(session('success'))<div class="alert ok">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert err">{{ $errors->first() }}</div>@endif
 
+    <h2 class="section-title">Produk</h2>
+    <section class="products" aria-label="Produk Vandiza">
+        <a class="product {{ $product === 'all' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => 'all', 'filter' => $filter, 'q' => $search])) }}">
+            <strong>Semua</strong><span>Semua produk</span><b>{{ $stats['all_total'] }}</b><span>lisensi</span>
+        </a>
+        @foreach($products as $item)
+            <a class="product {{ $product === $item->code ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $item->code, 'filter' => $filter, 'q' => $search])) }}">
+                <strong>{{ $item->name }}</strong><span>{{ $item->integration_label }}</span><b>{{ $productStats[$item->code]['total'] ?? 0 }}</b><span>{{ $productStats[$item->code]['problem'] ?? 0 }} bermasalah</span>
+            </a>
+        @endforeach
+    </section>
+
     <section class="stats" aria-label="Ringkasan lisensi">
-        <a class="stat {{ $filter === 'trial_active' ? 'active' : '' }}" href="{{ route('admin.licenses.index', ['filter' => 'trial_active']) }}"><span>Trial aktif</span><strong>{{ $stats['trial_active'] }}</strong><small>{{ $stats['trial_not_activated'] }} belum aktif</small></a>
-        <a class="stat {{ $filter === 'trial_expired' ? 'active' : '' }}" href="{{ route('admin.licenses.index', ['filter' => 'trial_expired']) }}"><span>Trial habis</span><strong>{{ $stats['trial_expired'] }}</strong><small>perlu follow up</small></a>
-        <a class="stat {{ $filter === 'paid' ? 'active' : '' }}" href="{{ route('admin.licenses.index', ['filter' => 'paid']) }}"><span>Paid</span><strong>{{ $stats['paid'] }}</strong><small>{{ $stats['converted'] }} konversi</small></a>
-        <a class="stat {{ $filter === 'problem' ? 'active' : '' }}" href="{{ route('admin.licenses.index', ['filter' => 'problem']) }}"><span>Bermasalah</span><strong>{{ $stats['problem'] }}</strong><small>suspend, cabut, habis</small></a>
+        <a class="stat {{ $filter === 'trial_active' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'trial_active', 'q' => $search])) }}"><span>Trial aktif</span><strong>{{ $stats['trial_active'] }}</strong><small>{{ $stats['trial_not_activated'] }} belum aktif</small></a>
+        <a class="stat {{ $filter === 'trial_expired' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'trial_expired', 'q' => $search])) }}"><span>Trial habis</span><strong>{{ $stats['trial_expired'] }}</strong><small>perlu follow up</small></a>
+        <a class="stat {{ $filter === 'paid' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'paid', 'q' => $search])) }}"><span>Paid</span><strong>{{ $stats['paid'] }}</strong><small>{{ $stats['converted'] }} konversi</small></a>
+        <a class="stat {{ $filter === 'problem' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'problem', 'q' => $search])) }}"><span>Bermasalah</span><strong>{{ $stats['problem'] }}</strong><small>suspend, cabut, habis</small></a>
     </section>
 
     <div class="toolbar">
         <form class="search" method="GET" action="{{ route('admin.licenses.index') }}">
             <input type="search" name="q" value="{{ $search }}" placeholder="Cari usaha, email, domain" aria-label="Cari lisensi">
+            <input type="hidden" name="product" value="{{ $product }}">
             <input type="hidden" name="filter" value="{{ $filter }}">
             <button class="btn" type="submit">Cari</button>
         </form>
         <nav class="filters" aria-label="Filter lisensi">
             @foreach(['all' => 'Semua', 'trial_active' => 'Trial aktif', 'trial_not_activated' => 'Belum aktif', 'trial_expired' => 'Trial habis', 'paid' => 'Paid', 'problem' => 'Bermasalah'] as $value => $label)
-                <a class="chip {{ $filter === $value ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['filter' => $value, 'q' => $search])) }}">{{ $label }}</a>
+                <a class="chip {{ $filter === $value ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => $value, 'q' => $search])) }}">{{ $label }}</a>
             @endforeach
         </nav>
     </div>
@@ -100,7 +113,7 @@
                     <tbody>
                     @foreach($licenses as $license)
                         <tr>
-                            <td><div class="name">{{ $license->customer_name }}</div><div class="meta">{{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div><div class="meta">{{ $license->masked_license_key }} · {{ $license->max_routers }} router</div></td>
+                            <td><div class="name">{{ $license->customer_name }}</div><div class="meta">{{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div><div class="meta">{{ $license->product_name }} · {{ $license->masked_license_key }}@if($license->product_code === 'netsight') · {{ $license->max_routers }} router @endif</div></td>
                             <td><span class="badge {{ $license->is_problem ? 'red' : ($license->trial_state === 'active' ? 'green' : ($license->trial_state === 'expired' ? 'amber' : 'blue')) }}">{{ $license->status_label }}</span></td>
                             <td>{{ $license->expires_at?->format('d M Y') ?: ($license->plan === 'trial' ? 'Belum aktif' : 'Lifetime') }}<div class="meta">{{ $license->expires_at?->locale('id')->diffForHumans() }}</div></td>
                             <td><div class="meta">{{ $license->installation_id ?: 'Belum terikat' }}</div></td>
@@ -121,16 +134,22 @@
         <div class="sheet-head"><h2 id="create-title">Lisensi baru</h2><button class="close" type="button" data-close aria-label="Tutup">×</button></div>
         <form class="form" method="POST" action="{{ route('admin.licenses.store') }}">
             @csrf
+            <div class="form-grid">
+                <div class="field"><label for="product_code">Produk</label><select id="product_code" name="product_code" required>
+                    @foreach($products as $item)<option value="{{ $item->code }}" @selected(old('product_code', $product === 'all' ? 'netsight' : $product) === $item->code)>{{ $item->name }} · {{ $item->integration_label }}</option>@endforeach
+                </select></div>
+                <div class="field"><label for="plan_code">Plan</label><select id="plan_code" name="plan_code" required><option value="paid" @selected(old('plan_code','paid') === 'paid')>Paid</option><option value="trial" @selected(old('plan_code') === 'trial')>Trial</option></select></div>
+            </div>
             <div class="field"><label for="customer_name">Usaha</label><input id="customer_name" name="customer_name" required value="{{ old('customer_name') }}"></div>
             <div class="form-grid">
                 <div class="field"><label for="target_domain">Domain</label><input id="target_domain" name="target_domain" placeholder="opsional" value="{{ old('target_domain') }}"></div>
                 <div class="field"><label for="target_ip">IP</label><input id="target_ip" name="target_ip" placeholder="opsional" value="{{ old('target_ip') }}"></div>
             </div>
             <div class="form-grid">
-                <div class="field"><label for="max_routers">Maks router</label><input id="max_routers" type="number" name="max_routers" min="1" value="{{ old('max_routers', 5) }}" required></div>
+                <div class="field"><label for="max_routers">Batas router</label><input id="max_routers" type="number" name="max_routers" min="1" value="{{ old('max_routers', 5) }}" required></div>
                 <div class="field"><label for="expires_at">Berakhir</label><input id="expires_at" type="date" name="expires_at" value="{{ old('expires_at') }}"></div>
             </div>
-            <div class="sub">Kosongkan tanggal untuk lifetime.</div>
+            <div class="sub">Tanggal kosong mengikuti plan.</div>
             <div class="form-actions"><button class="btn" type="button" data-close>Batal</button><button class="btn primary" type="submit">Buat</button></div>
         </form>
     </section>
@@ -157,7 +176,7 @@
                 <div class="field"><label for="edit_target_ip">IP</label><input id="edit_target_ip" name="target_ip"></div>
             </div>
             <div class="form-grid">
-                <div class="field"><label for="edit_max_routers">Maks router</label><input id="edit_max_routers" type="number" name="max_routers" min="1" required></div>
+                <div class="field"><label for="edit_max_routers">Batas router</label><input id="edit_max_routers" type="number" name="max_routers" min="1" required></div>
                 <div class="field"><label for="edit_expires_at">Berakhir</label><input id="edit_expires_at" type="date" name="expires_at"></div>
             </div>
             <div class="field"><label for="edit_status">Status</label><select id="edit_status" name="status" required><option value="active">Aktif</option><option value="suspended">Suspend</option><option value="expired">Habis</option><option value="revoked">Dicabut</option></select></div>
@@ -170,6 +189,9 @@
     $detailData = $licenses->map(fn ($license) => [
         'id' => $license->id,
         'customer_name' => $license->customer_name,
+        'product_name' => $license->product_name,
+        'product_code' => $license->product_code,
+        'integration_label' => $license->product?->integration_label,
         'email' => $license->trialRequest?->email,
         'whatsapp' => $license->trialRequest?->whatsapp,
         'domain' => $license->target_domain,
@@ -208,12 +230,12 @@ function showDetail(id){
     const x=licenses[id];if(!x)return;
     document.getElementById('detail-title').textContent=x.customer_name;
     document.getElementById('detail-status').textContent=x.status_label+' · '+x.masked_key;
-    const rows=[['Email',x.email],['WhatsApp',x.whatsapp],['Domain',x.domain],['IP target',x.ip],['Plan',x.plan],['Maks router',x.max_routers],['Installation ID',x.installation_id||'Belum terikat'],['Aktivasi pertama',x.first_activated_at||'Belum'],['Berakhir',x.expires_at||(x.plan==='trial'?'Belum aktif':'Lifetime')],['Terakhir cek',x.last_ping_at||'Belum pernah'],['IP terakhir',x.last_ping_ip],['Konversi',x.converted_at]];
+    const rows=[['Produk',x.product_name+' · '+x.integration_label],['Email',x.email],['WhatsApp',x.whatsapp],['Domain',x.domain],['IP target',x.ip],['Plan',x.plan],['Batas router',x.product_code==='netsight'?x.max_routers:null],['Installation ID',x.installation_id||'Belum terikat'],['Aktivasi pertama',x.first_activated_at||'Belum'],['Berakhir',x.expires_at||(x.plan==='trial'?'Belum aktif':'Lifetime')],['Terakhir cek',x.last_ping_at||'Belum pernah'],['IP terakhir',x.last_ping_ip],['Konversi',x.converted_at]];
     document.getElementById('detail-grid').innerHTML=rows.filter(r=>r[1]!==null&&r[1]!==undefined&&r[1]!=='').map(r=>`<div class="detail-row"><span>${r[0]}</span><strong></strong></div>`).join('');
     [...document.querySelectorAll('#detail-grid strong')].forEach((el,i)=>el.textContent=rows.filter(r=>r[1]!==null&&r[1]!==undefined&&r[1]!=='')[i][1]);
     const actions=document.getElementById('detail-actions');actions.innerHTML='';
     const edit=document.createElement('button');edit.className='btn small';edit.textContent='Edit';edit.onclick=()=>showEdit(id);actions.appendChild(edit);
-    if(x.plan==='trial'&&x.status!=='revoked')actions.appendChild(actionForm(`/admin/licenses/${id}/convert-to-paid`,'Jadi paid','good',`Ubah ${x.customer_name} jadi paid lifetime?`));
+    if(x.plan==='trial'&&x.status!=='revoked')actions.appendChild(actionForm(`/admin/licenses/${id}/convert-to-paid`,'Jadi paid','good',`Ubah ${x.customer_name} jadi paid?`));
     if(x.status!=='revoked')actions.appendChild(actionForm(`/admin/licenses/${id}/revoke`,'Cabut','danger',`Cabut lisensi ${x.customer_name}?`));
     actions.appendChild(actionForm(`/admin/licenses/${id}`,'Hapus','danger',`Hapus lisensi ${x.customer_name}?`,'DELETE'));
     openModal('detail-modal');

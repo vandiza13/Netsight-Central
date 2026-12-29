@@ -57,7 +57,7 @@ class LicenseManagementTest extends TestCase
             'expires_at' => now()->addDays(30)->toDateString(),
         ], $this->authHeaders());
 
-        $response->assertRedirect('/admin/licenses');
+        $response->assertRedirect('/admin/licenses?product=netsight&detail=1');
         $this->assertDatabaseHas('licenses', [
             'customer_name' => 'ISP Merdeka',
             'target_domain' => 'merdeka.net',
