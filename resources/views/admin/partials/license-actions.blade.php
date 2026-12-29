@@ -4,7 +4,7 @@
     @if($license->plan === 'trial' && $license->status !== 'revoked')
         <form method="POST" action="{{ route('admin.licenses.convert-to-paid', $license->id) }}" onsubmit="return confirm('Ubah {{ addslashes($license->customer_name) }} jadi paid?')">
             @csrf
-            <button class="btn small good" type="submit">Jadi paid</button>
+            <button class="btn small good" type="submit">Jadikan Paid</button>
         </form>
     @endif
     @if($license->status !== 'revoked')
