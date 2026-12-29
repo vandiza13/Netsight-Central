@@ -361,4 +361,20 @@ class TrialLicenseTest extends TestCase
             OPENSSL_ALGO_SHA256
         ));
     }
+
+    public function test_cors_preflight_allows_only_landing_origins(): void
+    {
+        foreach (["https://netsight.xyz", "https://www.netsight.xyz"] as $origin) {
+            $this->call("OPTIONS", "/api/v1/trial-requests", [], [], [], [
+                "HTTP_ORIGIN" => $origin,
+                "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "POST",
+                "HTTP_ACCESS_CONTROL_REQUEST_HEADERS" => "content-type, accept",
+            ])->assertHeader("Access-Control-Allow-Origin", $origin);
+        }
+        $this->call("OPTIONS", "/api/v1/trial-requests", [], [], [], [
+            "HTTP_ORIGIN" => "https://evil.example",
+            "HTTP_ACCESS_CONTROL_REQUEST_METHOD" => "POST",
+            "HTTP_ACCESS_CONTROL_REQUEST_HEADERS" => "content-type, accept",
+        ])->assertHeaderMissing("Access-Control-Allow-Origin");
+    }
 }
