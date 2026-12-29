@@ -12,7 +12,7 @@
 <section class="panel">
 @foreach($logs as $log)
 <div class="activity-row">
-@if($log->license)<a href="{{ route('admin.licenses.show',$log->license->id) }}"><strong>{{ $log->license->customer_name }}</strong> · {{ str_replace(['license.','_'],['',' '],$log->action) }}</a>@else<strong>{{ str_replace(['license.','_'],['',' '],$log->action) }}</strong>@endif
+@if($log->license)<a href="{{ route('admin.licenses.show',$log->license->id) }}"><strong>{{ $log->license->customer_name }}</strong> · {{ str_replace(['license.','_'],['',' '],$log->action) }}</a>@elseif(!empty($log->metadata['customer_name']))<strong>{{ $log->metadata['customer_name'] }} · {{ str_replace(['license.','_'],['',' '],$log->action) }}</strong>@else<strong>{{ str_replace(['license.','_'],['',' '],$log->action) }}</strong>@endif
 <span>{{ $log->product?->name ?: 'Central' }} · {{ $log->actor }} · {{ $log->created_at->format('d M Y H:i') }}</span>
 </div>
 @endforeach

@@ -302,7 +302,10 @@ class TrialLicenseTest extends TestCase
         $this->assertNotFalse($resource);
         openssl_pkey_export($resource, $privateKey);
         $publicKey = openssl_pkey_get_details($resource)['key'];
-        config(['netsight.private_key' => $privateKey]);
+        config([
+            'central.private_key' => $privateKey,
+            'netsight.private_key' => $privateKey,
+        ]);
 
         $installationId = (string) Str::uuid();
         $license = License::create([

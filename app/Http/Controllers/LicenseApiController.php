@@ -26,6 +26,13 @@ class LicenseApiController extends Controller
         $installationId = $validated['installation_id'] ?? null;
         $clientIp = ($validated['ip'] ?? null) ?: $request->ip();
         $requestedProduct = strtolower(trim((string) ($productCode ?: ($validated['product_code'] ?? config('central.default_product', 'netsight')))));
+        $privateKey = self::privateKey();
+        if ($privateKey === null || openssl_pkey_get_private($privateKey) === false) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Layanan lisensi bermasalah.',
+            ], 500)->header('Cache-Control', 'no-store');
+        }
 
         $result = DB::transaction(function () use ($licenseKey, $installationId, $validated, $clientIp, $requestedProduct) {
             $license = License::with(['product', 'planRecord'])
@@ -42,25 +49,46 @@ class LicenseApiController extends Controller
             }
 
             $firstActivation = false;
+            $installationBound = false;
+            $bindInstallation = function () use ($license, $installationId, &$installationBound): ?array {
+                if (! $installationId) {
+                    return ['error' => 'Instalasi wajib untuk lisensi ini.'];
+                }
+
+                if (License::where('product_id', $license->product_id)
+                    ->where('installation_id', $installationId)
+                    ->whereKeyNot($license->id)
+                    ->exists()) {
+                    return ['error' => 'Instalasi sudah terikat ke lisensi lain.'];
+                }
+
+                $license->installation_id = $installationId;
+                $installationBound = true;
+
+                return null;
+            };
+
             if ($license->plan === 'trial') {
                 if ($license->first_activated_at === null) {
-                    if (! $installationId) {
-                        return ['error' => 'Instalasi wajib untuk aktivasi trial.'];
-                    }
-
-                    if (License::where('product_id', $license->product_id)
-                        ->where('installation_id', $installationId)
-                        ->whereKeyNot($license->id)
-                        ->exists()) {
-                        return ['error' => 'Instalasi sudah terikat ke lisensi lain.'];
+                    if ($error = $bindInstallation()) {
+                        return $error;
                     }
 
                     $now = now();
                     $trialDays = (int) ($license->planRecord?->trial_days ?: config('netsight.trial_days', 30));
-                    $license->installation_id = $installationId;
                     $license->first_activated_at = $now;
                     $license->expires_at = $now->copy()->addDays($trialDays);
                     $firstActivation = true;
+                } elseif ($license->installation_id === null) {
+                    if ($license->is_expired) {
+                        $license->status = 'expired';
+                        $license->save();
+
+                        return ['error' => 'Trial habis.'];
+                    }
+                    if ($error = $bindInstallation()) {
+                        return $error;
+                    }
                 } elseif (! $installationId || $license->installation_id !== $installationId) {
                     return ['error' => 'Trial terikat ke instalasi lain.'];
                 }
@@ -76,8 +104,13 @@ class LicenseApiController extends Controller
                     return ['error' => 'License expired or suspended'];
                 }
 
-                // Paid lama tidak dikunci. Hasil konversi trial tetap terikat.
-                if ($license->installation_id !== null
+                // Paid lama tidak dikunci. Hasil konversi trial tetap terikat,
+                // termasuk sesudah admin melepas instalasi lama.
+                if ($license->converted_at !== null && $license->installation_id === null) {
+                    if ($error = $bindInstallation()) {
+                        return $error;
+                    }
+                } elseif ($license->installation_id !== null
                     && (! $installationId || $license->installation_id !== $installationId)) {
                     return ['error' => 'Lisensi terikat ke instalasi lain.'];
                 }
@@ -118,6 +151,12 @@ class LicenseApiController extends Controller
                 LicenseAuditLog::record($license, 'license.activated', [
                     'product_code' => $license->product_code,
                     'plan_code' => $license->plan_code,
+                ], 'api', $clientIp);
+            } elseif ($installationBound) {
+                LicenseAuditLog::record($license, 'license.installation_bound', [
+                    'product_code' => $license->product_code,
+                    'plan_code' => $license->plan_code,
+                    'installation_id' => $installationId,
                 ], 'api', $clientIp);
             }
 
@@ -160,7 +199,6 @@ class LicenseApiController extends Controller
             'timestamp' => time(),
         ];
 
-        $privateKey = self::privateKey();
         if ($privateKey !== null) {
             $signedData = json_encode($payload, JSON_UNESCAPED_SLASHES);
             if ($signedData !== false

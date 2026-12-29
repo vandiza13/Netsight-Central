@@ -170,7 +170,10 @@ class LicenseAdminController extends Controller
             return redirect()->back()->withErrors(['error' => 'Database Error: '.$e->getMessage()])->withInput();
         }
 
-        return redirect()->route('admin.licenses.show', $license->id)->with('success', "Lisensi {$product->name} untuk {$license->customer_name} dibuat.");
+        return redirect()->route('admin.licenses.show', $license->id)
+            ->with('success', "Lisensi {$product->name} untuk {$license->customer_name} dibuat.")
+            ->with('created_license_id', $license->id)
+            ->with('created_license_key', $license->license_key);
     }
 
     public function toggleStatus($id)
@@ -257,6 +260,9 @@ class LicenseAdminController extends Controller
 
         $validated = $validator->validated();
         $newExpiry = filled($validated['expires_at'] ?? null) ? Carbon::parse($validated['expires_at']) : null;
+        if ($newExpiry === null && $license->plan === 'trial' && $license->first_activated_at !== null) {
+            $newExpiry = $license->expires_at;
+        }
 
         $updateData = [
             'customer_name' => $validated['customer_name'],
@@ -271,7 +277,14 @@ class LicenseAdminController extends Controller
             $updateData['status'] = 'expired';
         }
 
+        $wasRevoked = $license->status === 'revoked';
         $license->update($updateData);
+        if (! $wasRevoked && $license->status === 'revoked') {
+            $license->activations()->update(['status' => 'revoked']);
+            LicenseAuditLog::record($license, 'license.revoked', [
+                'product_code' => $license->product_code,
+            ], 'admin', $request->ip());
+        }
         LicenseAuditLog::record($license, 'license.updated', [
             'product_code' => $license->product_code,
             'status' => $license->status,
@@ -347,8 +360,11 @@ class LicenseAdminController extends Controller
         $products = Product::with('plans')
             ->orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")
             ->orderBy('sort_order')->get();
+        $createdLicenseKey = (int) session('created_license_id') === $license->id
+            ? session('created_license_key')
+            : null;
 
-        return view('admin.license-detail', compact('license', 'products'));
+        return view('admin.license-detail', compact('license', 'products', 'createdLicenseKey'));
     }
 
     public function releaseInstallation(Request $request, $id)
@@ -442,20 +458,24 @@ class LicenseAdminController extends Controller
         $logs = LicenseAuditLog::with(['product', 'license.trialRequest'])
             ->when($product !== 'all', fn ($query) => $query->whereHas('product', fn ($q) => $q->where('code', $product)))
             ->when($action !== 'all', fn ($query) => $query->where('action', $action))
-            ->latest()->limit(300)->get()
-            ->filter(function (LicenseAuditLog $log) use ($search) {
-                if ($search === '') {
-                    return true;
-                }
-                $haystack = mb_strtolower(implode(' ', array_filter([
-                    $log->license?->customer_name,
-                    $log->license?->contact,
-                    $log->product?->name,
-                    $log->action,
-                ])));
-
-                return str_contains($haystack, mb_strtolower($search));
-            })->values();
+            ->when($search !== '', function ($query) use ($search) {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $query->where(function ($q) use ($like) {
+                    $q->whereHas('license', function ($licenseQuery) use ($like) {
+                        $licenseQuery->where('customer_name', 'like', $like)
+                            ->orWhere('target_domain', 'like', $like)
+                            ->orWhereHas('trialRequest', function ($trialQuery) use ($like) {
+                                $trialQuery->where('email', 'like', $like)
+                                    ->orWhere('whatsapp', 'like', $like)
+                                    ->orWhere('business_name', 'like', $like);
+                            });
+                    })
+                        ->orWhereHas('product', fn ($productQuery) => $productQuery->where('name', 'like', $like))
+                        ->orWhere('action', 'like', $like)
+                        ->orWhereRaw('cast(metadata as text) like ?', [$like]);
+                });
+            })
+            ->latest()->limit(300)->get();
 
         return view('admin.activity', compact('logs', 'products', 'product', 'actions', 'action', 'search'));
     }

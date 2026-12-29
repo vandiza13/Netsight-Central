@@ -3,6 +3,13 @@
 @section('content')
 <a class="back" href="{{ route('admin.licenses.index') }}">← Lisensi</a>
 <div class="head"><div><h1>{{ $license->customer_name }}</h1><div class="sub">{{ $license->product_name }} · {{ $license->masked_license_key }}</div></div><span class="badge {{ $license->status_tone }}">{{ $license->status_label }}</span></div>
+@if(!empty($createdLicenseKey))
+<section class="detail-panel" style="margin-bottom:14px;border-color:#b8e6d2;background:var(--green-soft)">
+<h2>Simpan key ini</h2>
+<div class="key" style="font-size:15px;color:var(--text);overflow-wrap:anywhere">{{ $createdLicenseKey }}</div>
+<div class="sub">Key utuh hanya tampil sekali.</div>
+</section>
+@endif
 
 <div class="detail-layout">
 <aside class="detail-panel">
