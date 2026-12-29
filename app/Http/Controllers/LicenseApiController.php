@@ -33,7 +33,7 @@ class LicenseApiController extends Controller
                 ->lockForUpdate()
                 ->first();
 
-            if (! $license || $license->status !== 'active') {
+            if (! $license || $license->status !== 'active' || $license->product?->integration_status !== 'integrated') {
                 return ['error' => 'License expired or suspended'];
             }
 

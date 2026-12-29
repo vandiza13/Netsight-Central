@@ -235,6 +235,10 @@ class LicenseAdminController extends Controller
             return redirect()->back()->withErrors($validator)->withInput();
         }
 
+        if ($license->status === 'revoked' && $request->input('status') !== 'revoked') {
+            return redirect()->back()->withErrors(['status' => 'Lisensi dicabut tidak bisa diaktifkan lagi.'])->withInput();
+        }
+
         $validated = $validator->validated();
         $newExpiry = filled($validated['expires_at'] ?? null) ? Carbon::parse($validated['expires_at']) : null;
 
@@ -282,6 +286,10 @@ class LicenseAdminController extends Controller
             return redirect()->back()->withErrors(['error' => 'Lisensi bukan trial.']);
         }
 
+        if ($license->status === 'revoked') {
+            return redirect()->back()->withErrors(['error' => 'Trial dicabut tidak bisa jadi paid.']);
+        }
+
         $paidPlan = Plan::where('product_id', $license->product_id)->where('code', 'paid')->first();
         $license->update([
             'plan_id' => $paidPlan?->id,
@@ -295,7 +303,7 @@ class LicenseAdminController extends Controller
         ], 'admin', $request->ip());
 
         return redirect()->route('admin.licenses.index', ['product' => $license->product_code])
-            ->with('success', 'Trial jadi paid.');
+            ->with('success', 'Trial jadi Paid.');
     }
 
     public function destroy(Request $request, $id)

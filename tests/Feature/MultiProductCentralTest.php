@@ -210,7 +210,7 @@ class MultiProductCentralTest extends TestCase
         $installation = (string) Str::uuid();
         $netsight = Product::where('code', 'netsight')->firstOrFail();
         $velonix = Product::where('code', 'velonix')->firstOrFail();
-        $velonix->update(['status' => 'integrated', 'trial_enabled' => true]);
+        $velonix->update(['status' => 'active', 'integration_status' => 'integrated', 'trial_enabled' => true]);
 
         foreach ([$netsight, $velonix] as $product) {
             $plan = Plan::where('product_id', $product->id)->where('code', 'trial')->firstOrFail();
@@ -231,5 +231,44 @@ class MultiProductCentralTest extends TestCase
         }
 
         $this->assertSame(2, License::where('installation_id', $installation)->count());
+    }
+
+    public function test_catalog_product_license_cannot_validate_until_integrated(): void
+    {
+        $velonix = Product::where('code', 'velonix')->firstOrFail();
+        $plan = Plan::where('product_id', $velonix->id)->where('code', 'paid')->firstOrFail();
+        $license = License::create([
+            'product_id' => $velonix->id,
+            'plan_id' => $plan->id,
+            'customer_name' => 'Katalog Test',
+            'license_key' => 'VX-CATALOG-TEST',
+            'plan' => 'paid',
+            'status' => 'active',
+            'max_routers' => 5,
+        ]);
+
+        $this->postJson('/api/v1/products/velonix/validate-license', [
+            'license_key' => $license->license_key,
+        ])->assertForbidden();
+    }
+
+    public function test_revoked_trial_cannot_convert_to_paid(): void
+    {
+        $netsight = Product::where('code', 'netsight')->firstOrFail();
+        $plan = Plan::where('product_id', $netsight->id)->where('code', 'trial')->firstOrFail();
+        $license = License::create([
+            'product_id' => $netsight->id,
+            'plan_id' => $plan->id,
+            'customer_name' => 'Revoked Trial',
+            'license_key' => 'NS-REVOKED-TRIAL',
+            'plan' => 'trial',
+            'status' => 'revoked',
+            'max_routers' => 5,
+        ]);
+
+        $this->post("/admin/licenses/{$license->id}/convert-to-paid", [], $this->authHeaders())
+            ->assertSessionHasErrors('error');
+        $this->assertSame('trial', $license->fresh()->plan);
+        $this->assertSame('revoked', $license->fresh()->status);
     }
 }
