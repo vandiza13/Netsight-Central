@@ -129,6 +129,35 @@ class License extends Model
         return $this->expires_at !== null && $this->expires_at->isPast();
     }
 
+    public function getExpiresSoonAttribute(): bool
+    {
+        return $this->status === 'active'
+            && $this->expires_at !== null
+            && $this->expires_at->isFuture()
+            && $this->expires_at->lte(now()->addDays(7));
+    }
+
+    public function getNeedsAttentionAttribute(): bool
+    {
+        return $this->is_problem
+            || $this->expires_soon
+            || $this->trial_state === 'not_activated'
+            || $this->trial_state === 'expired';
+    }
+
+    public function getAttentionLabelAttribute(): ?string
+    {
+        return match (true) {
+            $this->status === 'revoked' => 'Dicabut',
+            $this->status === 'suspended' => 'Suspend',
+            $this->trial_state === 'expired' => 'Trial habis',
+            $this->is_problem => 'Habis',
+            $this->expires_soon => 'Berakhir ≤7 hari',
+            $this->trial_state === 'not_activated' => 'Belum aktif',
+            default => null,
+        };
+    }
+
     public function getIsProblemAttribute(): bool
     {
         return in_array($this->status, ['suspended', 'revoked'], true)

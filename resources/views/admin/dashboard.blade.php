@@ -22,7 +22,7 @@
         .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:11px;padding:9px 14px;font-size:13px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;transition:border-color .15s,background .15s,transform .15s}.btn:active{transform:translateY(1px)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
         .btn:hover{border-color:#38527d}.btn.primary{background:var(--blue2);border-color:var(--blue2)}.btn.good{color:var(--green)}.btn.danger{color:var(--red)}.btn.warn{color:var(--amber)}.btn.small{min-height:34px;padding:6px 10px;font-size:12px}
         .alert{border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;border:1px solid}.alert.ok{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35);color:#a7f3d0}.alert.err{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.35);color:#fecdd3}
-        .products{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px 16px;scrollbar-width:none;scroll-snap-type:x proximity}.products::-webkit-scrollbar{display:none}.product{flex:0 0 150px;scroll-snap-align:start;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-height:98px;display:flex;flex-direction:column;transition:border-color .15s,background .15s}.product:hover{border-color:var(--line2)}.product.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue),0 10px 30px rgba(37,99,235,.12)}.product strong{display:block;font-size:15px;letter-spacing:-.01em}.product span{display:block;color:var(--muted);font-size:12px;margin-top:5px}.product b{display:block;font-size:23px;line-height:1;margin-top:auto;padding-top:12px;letter-spacing:-.03em}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.section-title{font-size:12px;color:var(--muted);font-weight:850;text-transform:uppercase;letter-spacing:.09em;margin:0}.section-note{color:var(--faint);font-size:12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+        .product-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:12px;scrollbar-width:none}.product-tabs::-webkit-scrollbar{display:none}.product-tab{white-space:nowrap;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:9px 13px;color:var(--muted);font-size:13px;font-weight:750}.product-tab b{color:var(--text);margin-left:6px}.product-tab.active{background:#173766;color:#dbeafe;border-color:#2d5da3}.metrics{display:grid;grid-template-columns:repeat(2,1fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);margin-bottom:12px}.metric{padding:14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}.metric:nth-child(2n){border-right:0}.metric:nth-child(n+3){border-bottom:0}.metric span{color:var(--muted);font-size:12px;font-weight:750}.metric strong{display:block;font-size:24px;margin-top:3px}.metric.attention strong{color:var(--amber)}.menu{position:relative}.menu summary{list-style:none;width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--panel2);cursor:pointer;font-weight:900}.menu summary::-webkit-details-marker{display:none}.menu-list{position:absolute;right:0;top:44px;z-index:5;min-width:170px;padding:6px;background:#101b2e;border:1px solid var(--line2);border-radius:12px;box-shadow:var(--shadow)}.menu-list button{width:100%;justify-content:flex-start;border:0;background:transparent}.row-actions{display:flex;align-items:center;gap:8px}.detail-section{margin-top:18px}.detail-section h3{font-size:13px;margin:0 0 9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.timeline{display:grid;gap:0}.timeline-item{display:grid;grid-template-columns:10px 1fr;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}.timeline-item:last-child{border-bottom:0}.dot{width:8px;height:8px;border-radius:50%;background:var(--blue);margin-top:5px}.timeline-item span{color:var(--muted);display:block;margin-top:2px}.products{display:none;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px 16px;scrollbar-width:none;scroll-snap-type:x proximity}.products::-webkit-scrollbar{display:none}.product{flex:0 0 150px;scroll-snap-align:start;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-height:98px;display:flex;flex-direction:column;transition:border-color .15s,background .15s}.product:hover{border-color:var(--line2)}.product.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue),0 10px 30px rgba(37,99,235,.12)}.product strong{display:block;font-size:15px;letter-spacing:-.01em}.product span{display:block;color:var(--muted);font-size:12px;margin-top:5px}.product b{display:block;font-size:23px;line-height:1;margin-top:auto;padding-top:12px;letter-spacing:-.03em}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.section-title{font-size:12px;color:var(--muted);font-weight:850;text-transform:uppercase;letter-spacing:.09em;margin:0}.section-note{color:var(--faint);font-size:12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
         .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px;min-height:76px;transition:border-color .15s}.stat:hover{border-color:var(--line2)}.stat.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
         .stat span{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.stat strong{display:block;font-size:28px;margin-top:5px}.stat small{color:var(--muted)}
         .toolbar{display:grid;gap:10px;margin:14px 0 12px}.search{display:flex;gap:8px}.search input{flex:1;min-width:0}
@@ -45,7 +45,7 @@
         .form{display:grid;gap:12px}.field label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:6px}.form-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
         .detail-grid{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.detail-row{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:11px 12px;border-bottom:1px solid var(--line);font-size:13px}.detail-row:last-child{border-bottom:0}.detail-row span{color:var(--muted)}.detail-row strong{overflow-wrap:anywhere}
         .detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.detail-actions form{margin:0}
-        @media(min-width:760px){.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));overflow:visible}.product{flex:none}.stats{grid-template-columns:repeat(4,1fr)}.toolbar{grid-template-columns:minmax(300px,460px) 1fr;align-items:center}.filters{justify-content:flex-start}}@media(min-width:1024px){.cards{display:none}.table-wrap{display:block}.sheet{left:auto;top:0;bottom:0;width:min(480px,100%);max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+        @media(min-width:760px){.metrics{grid-template-columns:repeat(4,1fr)}.metric{border-bottom:0}.metric:nth-child(2n){border-right:1px solid var(--line)}.metric:last-child{border-right:0}.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));overflow:visible}.product{flex:none}.stats{grid-template-columns:repeat(4,1fr)}.toolbar{grid-template-columns:minmax(300px,460px) 1fr;align-items:center}.filters{justify-content:flex-start}}@media(min-width:1024px){.cards{display:none}.table-wrap{display:block}.sheet{left:auto;top:0;bottom:0;width:min(480px,100%);max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
     </style>
 </head>
 <body>
@@ -65,35 +65,29 @@
     @if(session('success'))<div class="alert ok">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert err">{{ $errors->first() }}</div>@endif
 
-    <div class="section-head"><h2 class="section-title">Produk</h2></div>
-    <section class="products" aria-label="Produk Vandiza">
-        <a class="product {{ $product === 'all' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => 'all', 'filter' => $filter, 'q' => $search])) }}">
-            <strong>Semua</strong><span>Pusat lisensi</span><b>{{ $stats['all_total'] }}</b><span>lisensi</span>
-        </a>
+    <nav class="product-tabs" aria-label="Produk Vandiza">
+        <a class="product-tab {{ $product === 'all' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => 'all', 'filter' => $filter, 'q' => $search])) }}">Semua <b>{{ $stats['all_total'] }}</b></a>
         @foreach($products as $item)
-            <a class="product {{ $product === $item->code ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $item->code, 'filter' => $filter, 'q' => $search])) }}">
-                <strong>{{ $item->name }}</strong><span>{{ $item->integration_status === 'integrated' ? 'Terintegrasi' : 'Belum terintegrasi' }}</span><b>{{ $productStats[$item->code]['total'] ?? 0 }}</b><span>{{ $productStats[$item->code]['problem'] ?? 0 }} bermasalah</span>
-            </a>
+            <a class="product-tab {{ $product === $item->code ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $item->code, 'filter' => $filter, 'q' => $search])) }}">{{ $item->name }} <b>{{ $productStats[$item->code]['total'] ?? 0 }}</b></a>
         @endforeach
-    </section>
+    </nav>
 
-    <div class="section-head"><h2 class="section-title">Ringkasan</h2></div>
-    <section class="stats" aria-label="Ringkasan lisensi">
-        <div class="stat"><span>Trial aktif</span><strong>{{ $stats['trial_active'] }}</strong><small>{{ $stats['trial_not_activated'] }} belum aktif</small></div>
-        <div class="stat"><span>Trial habis</span><strong>{{ $stats['trial_expired'] }}</strong><small>&nbsp;</small></div>
-        <div class="stat"><span>Paid</span><strong>{{ $stats['paid'] }}</strong><small>{{ $stats['converted'] }} konversi</small></div>
-        <div class="stat"><span>Bermasalah</span><strong>{{ $stats['problem'] }}</strong><small>&nbsp;</small></div>
+    <section class="metrics" aria-label="Ringkasan lisensi">
+        <a class="metric attention" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'attention', 'q' => $search])) }}"><span>Perlu perhatian</span><strong>{{ $stats['attention'] }}</strong></a>
+        <a class="metric" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'expiring_soon', 'q' => $search])) }}"><span>Berakhir ≤7 hari</span><strong>{{ $stats['expiring_soon'] }}</strong></a>
+        <a class="metric" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'trial_active', 'q' => $search])) }}"><span>Trial aktif</span><strong>{{ $stats['trial_active'] }}</strong></a>
+        <a class="metric" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'paid', 'q' => $search])) }}"><span>Paid</span><strong>{{ $stats['paid'] }}</strong></a>
     </section>
 
     <div class="toolbar">
         <form class="search" method="GET" action="{{ route('admin.licenses.index') }}">
-            <input type="search" name="q" value="{{ $search }}" placeholder="Cari usaha, email, domain" aria-label="Cari lisensi">
+            <input type="search" name="q" value="{{ $search }}" placeholder="Cari usaha, email, domain, key, instalasi" aria-label="Cari lisensi">
             <input type="hidden" name="product" value="{{ $product }}">
             <input type="hidden" name="filter" value="{{ $filter }}">
             <button class="btn" type="submit">Cari</button>
         </form>
         <nav class="filters" aria-label="Filter lisensi">
-            @foreach(['all' => 'Semua', 'trial_active' => 'Trial aktif', 'trial_not_activated' => 'Belum aktif', 'trial_expired' => 'Trial habis', 'paid' => 'Paid', 'problem' => 'Bermasalah'] as $value => $label)
+            @foreach(['all' => 'Semua', 'attention' => 'Perlu perhatian', 'expiring_soon' => 'Berakhir ≤7 hari', 'trial_active' => 'Trial aktif', 'trial_not_activated' => 'Belum aktif', 'trial_expired' => 'Trial habis', 'paid' => 'Paid', 'problem' => 'Bermasalah'] as $value => $label)
                 <a class="chip {{ $filter === $value ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => $value, 'q' => $search])) }}">{{ $label }}</a>
             @endforeach
         </nav>
@@ -112,15 +106,15 @@
             </div>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Usaha</th><th>Status</th><th>Berakhir</th><th>Instalasi</th><th>Terakhir cek</th><th>Aksi</th></tr></thead>
+                    <thead><tr><th>Pelanggan</th><th>Produk</th><th>Status</th><th>Berakhir</th><th>Aktivasi</th><th></th></tr></thead>
                     <tbody>
                     @foreach($licenses as $license)
                         <tr>
-                            <td><div class="name">{{ $license->customer_name }}</div><div class="meta">{{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div><div class="meta">{{ $license->product_name }} · {{ $license->masked_license_key }}@if($license->product_code === 'netsight') · {{ $license->max_routers }} router @endif</div></td>
-                            <td><span class="badge {{ $license->is_problem ? 'red' : ($license->trial_state === 'active' ? 'green' : ($license->trial_state === 'expired' ? 'amber' : 'blue')) }}">{{ $license->status_label }}</span></td>
+                            <td><button class="name" type="button" onclick="showDetail({{ $license->id }})" style="border:0;background:none;color:inherit;padding:0;text-align:left;cursor:pointer">{{ $license->customer_name }}</button><div class="meta">{{ $license->trialRequest?->email ?: ($license->target_domain ?: '-') }}</div><div class="meta">{{ $license->masked_license_key }}</div></td>
+                            <td>{{ $license->product_name }}<div class="meta">{{ ucfirst($license->plan) }}@if($license->product_code === 'netsight') · {{ $license->max_routers }} router @endif</div></td>
+                            <td><span class="badge {{ $license->is_problem ? 'red' : ($license->trial_state === 'active' ? 'green' : ($license->trial_state === 'expired' || $license->expires_soon ? 'amber' : 'blue')) }}">{{ $license->status_label }}</span>@if($license->attention_label && $license->attention_label !== $license->status_label)<div class="meta">{{ $license->attention_label }}</div>@endif</td>
                             <td>{{ $license->expires_at?->format('d M Y') ?: ($license->plan === 'trial' ? 'Belum aktif' : 'Lifetime') }}<div class="meta">{{ $license->expires_at?->locale('id')->diffForHumans() }}</div></td>
-                            <td><div class="meta">{{ $license->installation_id ?: 'Belum terikat' }}</div></td>
-                            <td>{{ $license->last_ping_at?->locale('id')->diffForHumans() ?: 'Belum pernah' }}<div class="meta">{{ $license->last_ping_ip }}</div></td>
+                            <td>{{ $license->installation_id ? 'Terikat' : 'Belum terikat' }}<div class="meta">{{ $license->activations_count }} aktivasi · {{ $license->last_ping_at?->locale('id')->diffForHumans() ?: 'belum cek' }}</div></td>
                             <td>@include('admin.partials.license-actions', ['license' => $license])</td>
                         </tr>
                     @endforeach
@@ -162,7 +156,7 @@
     <div class="backdrop" data-close></div>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="detail-title">
         <div class="sheet-head"><div><h2 id="detail-title">Detail</h2><div class="sub" id="detail-status"></div></div><button class="close" type="button" data-close aria-label="Tutup">×</button></div>
-        <div class="detail-grid" id="detail-grid"></div>
+        <div class="detail-grid" id="detail-grid"></div><section class="detail-section"><h3>Aktivasi</h3><div id="detail-activations"></div></section><section class="detail-section"><h3>Riwayat</h3><div class="timeline" id="detail-history"></div></section>
         <div class="detail-actions" id="detail-actions"></div>
     </section>
 </div>
@@ -211,6 +205,8 @@
         'last_ping_at' => $license->last_ping_at?->format('d M Y H:i'),
         'last_ping_ip' => $license->last_ping_ip,
         'converted_at' => $license->converted_at?->format('d M Y H:i'),
+        'activations' => $license->activations->map(fn ($a) => ['installation_id' => $a->installation_id, 'status' => $a->status, 'domain' => $a->domain, 'ip' => $a->ip_address, 'last_seen_at' => $a->last_seen_at?->format('d M Y H:i')])->values(),
+        'audit_logs' => $license->auditLogs->map(fn ($log) => ['action' => $log->action, 'actor' => $log->actor, 'created_at' => $log->created_at?->format('d M Y H:i')])->values(),
     ])->keyBy('id');
 @endphp
 <script type="application/json" id="license-data">@json($detailData)</script>
@@ -236,6 +232,12 @@ function showDetail(id){
     const rows=[['Produk',x.product_name+' · '+x.integration_label],['Email',x.email],['WhatsApp',x.whatsapp],['Domain',x.domain],['IP target',x.ip],['Plan',x.plan],['Batas router',x.product_code==='netsight'?x.max_routers:null],['Installation ID',x.installation_id||'Belum terikat'],['Aktivasi pertama',x.first_activated_at||'Belum'],['Berakhir',x.expires_at||(x.plan==='trial'?'Belum aktif':'Lifetime')],['Terakhir cek',x.last_ping_at||'Belum pernah'],['IP terakhir',x.last_ping_ip],['Konversi',x.converted_at]];
     document.getElementById('detail-grid').innerHTML=rows.filter(r=>r[1]!==null&&r[1]!==undefined&&r[1]!=='').map(r=>`<div class="detail-row"><span>${r[0]}</span><strong></strong></div>`).join('');
     [...document.querySelectorAll('#detail-grid strong')].forEach((el,i)=>el.textContent=rows.filter(r=>r[1]!==null&&r[1]!==undefined&&r[1]!=='')[i][1]);
+    const act=document.getElementById('detail-activations');
+    act.innerHTML=x.activations.length?x.activations.map(a=>`<div class="timeline-item"><i class="dot"></i><div><strong></strong><span></span></div></div>`).join(''):'<div class="meta">Belum ada aktivasi.</div>';
+    [...act.querySelectorAll('.timeline-item')].forEach((el,i)=>{el.querySelector('strong').textContent=x.activations[i].installation_id||'Instalasi';el.querySelector('span').textContent=[x.activations[i].status,x.activations[i].domain,x.activations[i].last_seen_at].filter(Boolean).join(' · ')});
+    const hist=document.getElementById('detail-history');
+    hist.innerHTML=x.audit_logs.length?x.audit_logs.map(()=>`<div class="timeline-item"><i class="dot"></i><div><strong></strong><span></span></div></div>`).join(''):'<div class="meta">Belum ada riwayat.</div>';
+    [...hist.querySelectorAll('.timeline-item')].forEach((el,i)=>{el.querySelector('strong').textContent=x.audit_logs[i].action.replaceAll('.',' ');el.querySelector('span').textContent=[x.audit_logs[i].actor,x.audit_logs[i].created_at].filter(Boolean).join(' · ')});
     const actions=document.getElementById('detail-actions');actions.innerHTML='';
     const edit=document.createElement('button');edit.className='btn small';edit.textContent='Edit';edit.onclick=()=>showEdit(id);actions.appendChild(edit);
     if(x.plan==='trial'&&x.status!=='revoked')actions.appendChild(actionForm(`/admin/licenses/${id}/convert-to-paid`,'Jadikan Paid','good',`Ubah ${x.customer_name} jadi Paid?`));

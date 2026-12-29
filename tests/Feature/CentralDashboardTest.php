@@ -55,10 +55,12 @@ class CentralDashboardTest extends TestCase
         $response = $this->get('/admin/licenses', $this->authHeaders());
 
         $response->assertOk()
+            ->assertSee('Perlu perhatian')
+            ->assertSee('Berakhir ≤7 hari')
             ->assertSee('Trial aktif')
-            ->assertSee('Trial habis')
             ->assertSee('Paid')
-            ->assertSee('Bermasalah')
+            ->assertSee('Aktivasi')
+            ->assertSee('Riwayat')
             ->assertSee('BimaNet')
             ->assertSee('admin@bimanet.id')
             ->assertSee('NS-••••-9876')

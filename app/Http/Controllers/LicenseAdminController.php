@@ -25,7 +25,12 @@ class LicenseAdminController extends Controller
             $product = 'all';
         }
 
-        $allLicenses = License::with(['product', 'planRecord', 'trialRequest'])
+        $allLicenses = License::with([
+                'product', 'planRecord', 'trialRequest',
+                'activations' => fn ($query) => $query->latest('last_seen_at'),
+                'auditLogs' => fn ($query) => $query->latest()->limit(8),
+            ])
+            ->withCount('activations')
             ->orderBy('created_at', 'desc')
             ->get();
         $scopedLicenses = $product === 'all'
@@ -34,7 +39,7 @@ class LicenseAdminController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $filter = (string) $request->query('filter', 'all');
-        $allowedFilters = ['all', 'trial_active', 'trial_not_activated', 'trial_expired', 'paid', 'problem'];
+        $allowedFilters = ['all', 'attention', 'expiring_soon', 'trial_active', 'trial_not_activated', 'trial_expired', 'paid', 'problem'];
         if (! in_array($filter, $allowedFilters, true)) {
             $filter = 'all';
         }
@@ -42,6 +47,8 @@ class LicenseAdminController extends Controller
         $licenses = $scopedLicenses
             ->filter(function (License $license) use ($filter) {
                 return match ($filter) {
+                    'attention' => $license->needs_attention,
+                    'expiring_soon' => $license->expires_soon,
                     'trial_active' => $license->trial_state === 'active',
                     'trial_not_activated' => $license->trial_state === 'not_activated',
                     'trial_expired' => $license->trial_state === 'expired',
@@ -70,6 +77,11 @@ class LicenseAdminController extends Controller
 
                 return str_contains($haystack, mb_strtolower($search));
             })
+            ->sortBy(fn (License $license) => [
+                $license->needs_attention ? 0 : 1,
+                $license->expires_at?->timestamp ?? PHP_INT_MAX,
+                -$license->created_at->timestamp,
+            ])
             ->values();
 
         $stats = [
@@ -80,6 +92,8 @@ class LicenseAdminController extends Controller
             'trial_expired' => $scopedLicenses->where('trial_state', 'expired')->count(),
             'paid' => $scopedLicenses->filter(fn (License $license) => $license->plan !== 'trial' || $license->converted_at !== null)->count(),
             'problem' => $scopedLicenses->where('is_problem', true)->count(),
+            'attention' => $scopedLicenses->where('needs_attention', true)->count(),
+            'expiring_soon' => $scopedLicenses->where('expires_soon', true)->count(),
             'converted' => $scopedLicenses->where('trial_state', 'converted')->count(),
         ];
 
