@@ -5,68 +5,69 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>Central Vandiza</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 16l14 34 14-34h-9l-5 15-5-15z' fill='white'/%3E%3C/svg%3E">
     <style>
-        :root{color-scheme:dark;--bg:#070b14;--panel:#0d1526;--panel2:#111c31;--line:#22304d;--text:#f4f7fb;--muted:#93a4bd;--blue:#3b82f6;--blue2:#2563eb;--green:#34d399;--amber:#fbbf24;--red:#fb7185}
-        *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+        :root{color-scheme:dark;--bg:#060a13;--panel:#0c1424;--panel2:#111c31;--panel3:#0a1120;--line:#21304d;--line2:#2b3d5f;--text:#f5f8fc;--muted:#94a6bf;--faint:#6f819d;--blue:#4f8cff;--blue2:#2563eb;--green:#34d399;--amber:#fbbf24;--red:#fb7185;--shadow:0 18px 50px rgba(0,0,0,.28)}
+        *{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 420px at 50% -180px,rgba(37,99,235,.18),transparent 65%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
         a{color:inherit;text-decoration:none}button,input,select{font:inherit}button{cursor:pointer}
         .top{position:sticky;top:0;z-index:20;background:rgba(7,11,20,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-        .top-in,.wrap{width:min(1240px,100%);margin:auto;padding-left:16px;padding-right:16px}
+        .top-in,.wrap{width:min(1280px,100%);margin:auto;padding-left:18px;padding-right:18px}
         .top-in{min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:14px}
         .brand{display:flex;align-items:center;gap:11px;min-width:0}.mark{width:36px;height:36px;border-radius:10px;background:linear-gradient(145deg,#2563eb,#0ea5e9);display:grid;place-items:center;font-weight:900;flex:0 0 auto}
         .brand strong{display:block;font-size:17px;letter-spacing:-.02em}.brand span{display:block;color:var(--muted);font-size:12px;margin-top:1px}
         .online{color:var(--green);font-size:13px;white-space:nowrap}.online i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:7px}
-        .wrap{padding-top:22px;padding-bottom:42px}.head{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:16px}
-        h1{font-size:26px;line-height:1.1;margin:0;letter-spacing:-.03em}.sub{color:var(--muted);font-size:13px;margin-top:5px}
-        .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:9px 13px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px}
+        .wrap{padding-top:28px;padding-bottom:56px}.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:22px}
+        h1{font-size:30px;line-height:1.05;margin:0;letter-spacing:-.035em}.sub{color:var(--muted);font-size:13px;margin-top:7px}.eyebrow{color:#7db0ff;font-size:11px;font-weight:850;letter-spacing:.12em;text-transform:uppercase;margin-bottom:7px}
+        .btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:11px;padding:9px 14px;font-size:13px;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:42px;transition:border-color .15s,background .15s,transform .15s}.btn:active{transform:translateY(1px)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
         .btn:hover{border-color:#38527d}.btn.primary{background:var(--blue2);border-color:var(--blue2)}.btn.good{color:var(--green)}.btn.danger{color:var(--red)}.btn.warn{color:var(--amber)}.btn.small{min-height:34px;padding:6px 10px;font-size:12px}
         .alert{border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px;border:1px solid}.alert.ok{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.35);color:#a7f3d0}.alert.err{background:rgba(251,113,133,.1);border-color:rgba(251,113,133,.35);color:#fecdd3}
-        .products{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}.products::-webkit-scrollbar{display:none}.product{flex:0 0 168px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px}.product.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}.product strong{display:block;font-size:15px}.product span{display:block;color:var(--muted);font-size:12px;margin-top:4px}.product b{display:block;font-size:22px;margin-top:8px}.section-title{font-size:13px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:0 0 9px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
-        .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-height:82px}.stat.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
+        .products{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;margin:0 -2px 16px;scrollbar-width:none;scroll-snap-type:x proximity}.products::-webkit-scrollbar{display:none}.product{flex:0 0 172px;scroll-snap-align:start;background:linear-gradient(180deg,rgba(255,255,255,.025),transparent),var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-height:118px;transition:border-color .15s,background .15s}.product:hover{border-color:var(--line2)}.product.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue),0 10px 30px rgba(37,99,235,.12)}.product strong{display:block;font-size:15px;letter-spacing:-.01em}.product span{display:block;color:var(--muted);font-size:12px;margin-top:5px}.product b{display:block;font-size:26px;line-height:1;margin-top:14px;letter-spacing:-.03em}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}.section-title{font-size:12px;color:var(--muted);font-weight:850;text-transform:uppercase;letter-spacing:.09em;margin:0}.section-note{color:var(--faint);font-size:12px}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+        .stat{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;min-height:88px;transition:border-color .15s}.stat:hover{border-color:var(--line2)}.stat.active{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
         .stat span{color:var(--muted);font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em}.stat strong{display:block;font-size:28px;margin-top:5px}.stat small{color:var(--muted)}
-        .toolbar{display:grid;gap:10px;margin-bottom:12px}.search{display:flex;gap:8px}.search input{flex:1;min-width:0}
+        .toolbar{display:grid;gap:12px;margin:18px 0 12px;padding:12px;background:rgba(12,20,36,.72);border:1px solid var(--line);border-radius:16px}.search{display:flex;gap:8px}.search input{flex:1;min-width:0}
         input,select{width:100%;background:#08101f;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;outline:none}input:focus,select:focus{border-color:var(--blue)}
         .filters{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}.filters::-webkit-scrollbar{display:none}
         .chip{white-space:nowrap;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--muted);font-weight:700}.chip.active{background:#173766;color:#dbeafe;border-color:#2d5da3}
-        .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
+        .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}.panel-head{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line)}
         .panel-head strong{font-size:15px}.panel-head span{color:var(--muted);font-size:13px}
-        .cards{display:grid;gap:10px;padding:12px}.card{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0a1220}
+        .cards{display:grid;gap:10px;padding:12px}.card{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--panel3)}
         .card-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.name{font-weight:800;font-size:16px;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:13px;margin-top:3px;overflow-wrap:anywhere}
         .badge{display:inline-flex;align-items:center;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:800;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
         .badge.green{color:var(--green);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.08)}.badge.amber{color:var(--amber);border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.08)}.badge.red{color:var(--red);border-color:rgba(251,113,133,.4);background:rgba(251,113,133,.08)}.badge.blue{color:#93c5fd;border-color:rgba(59,130,246,.45);background:rgba(59,130,246,.1)}
         .facts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:13px 0}.fact span{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700}.fact strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
         .actions{display:flex;flex-wrap:wrap;gap:8px}.actions form{margin:0}
-        .table-wrap{display:none;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:980px}th,td{text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.06em;background:#0a1220}td{font-size:14px}tbody tr:hover{background:rgba(59,130,246,.04)}
-        .empty{padding:42px 18px;text-align:center;color:var(--muted)}.empty strong{display:block;color:var(--text);margin-bottom:5px}
+        .table-wrap{display:none;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:980px}th,td{text-align:left;padding:14px 16px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.07em;background:#0a1220;position:sticky;top:0;z-index:1}tbody tr:last-child td{border-bottom:0}td{font-size:14px}tbody tr:hover{background:rgba(59,130,246,.04)}
+        .empty{padding:54px 18px;text-align:center;color:var(--muted)}.empty-mark{width:44px;height:44px;margin:0 auto 12px;border:1px solid var(--line);border-radius:14px;display:grid;place-items:center;color:var(--blue);font-weight:900;background:var(--panel2)}.empty strong{display:block;color:var(--text);margin-bottom:5px}
         .modal{position:fixed;inset:0;z-index:50;display:none}.modal.open{display:block}.backdrop{position:absolute;inset:0;background:rgba(0,0,0,.68)}
-        .sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px}
+        .sheet{position:absolute;left:0;right:0;bottom:0;max-height:92vh;overflow:auto;background:var(--panel);border-top:1px solid var(--line);border-radius:22px 22px 0 0;padding:22px;box-shadow:var(--shadow)}
         .sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}.sheet h2{font-size:20px;margin:0}.close{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font-size:20px}
         .form{display:grid;gap:12px}.field label{display:block;color:var(--muted);font-size:12px;font-weight:700;margin-bottom:6px}.form-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
         .detail-grid{display:grid;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.detail-row{display:grid;grid-template-columns:130px 1fr;gap:12px;padding:11px 12px;border-bottom:1px solid var(--line);font-size:13px}.detail-row:last-child{border-bottom:0}.detail-row span{color:var(--muted)}.detail-row strong{overflow-wrap:anywhere}
         .detail-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.detail-actions form{margin:0}
-        @media(min-width:760px){.stats{grid-template-columns:repeat(4,1fr)}.toolbar{grid-template-columns:minmax(280px,430px) 1fr;align-items:center}.filters{justify-content:flex-end}.cards{display:none}.table-wrap{display:block}.sheet{left:auto;top:0;bottom:0;width:min(480px,100%);max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
+        @media(min-width:760px){.products{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible}.product{flex:none}.stats{grid-template-columns:repeat(4,1fr)}.toolbar{grid-template-columns:minmax(300px,460px) 1fr;align-items:center}.filters{justify-content:flex-end}.cards{display:none}.table-wrap{display:block}.sheet{left:auto;top:0;bottom:0;width:min(480px,100%);max-height:none;border-radius:0;border-top:0;border-left:1px solid var(--line)}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}}
     </style>
 </head>
 <body>
 <header class="top">
     <div class="top-in">
-        <div class="brand"><div class="mark">V</div><div><strong>Central Vandiza</strong><span>Semua produk</span></div></div>
-        <div class="online"><i></i>Online</div>
+        <div class="brand"><div class="mark">V</div><div><strong>Central Vandiza</strong><span>Pusat lisensi</span></div></div>
+        <div class="online"><i></i>Central aktif</div>
     </div>
 </header>
 
 <main class="wrap">
     <div class="head">
-        <div><h1>Lisensi</h1><div class="sub">{{ $stats['total'] }} lisensi{{ $product !== 'all' ? ' · '.$products->firstWhere('code',$product)?->name : ' · semua produk' }}</div></div>
+        <div><div class="eyebrow">Vandiza Tech</div><h1>Lisensi</h1><div class="sub">{{ $stats['total'] }} lisensi{{ $product !== 'all' ? ' · '.$products->firstWhere('code',$product)?->name : ' · semua produk' }}</div></div>
         <button class="btn primary" type="button" data-open="create-modal">+ Lisensi</button>
     </div>
 
     @if(session('success'))<div class="alert ok">{{ session('success') }}</div>@endif
     @if($errors->any())<div class="alert err">{{ $errors->first() }}</div>@endif
 
-    <h2 class="section-title">Produk</h2>
+    <div class="section-head"><h2 class="section-title">Produk</h2><span class="section-note">Pilih untuk filter</span></div>
     <section class="products" aria-label="Produk Vandiza">
         <a class="product {{ $product === 'all' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => 'all', 'filter' => $filter, 'q' => $search])) }}">
-            <strong>Semua</strong><span>Semua produk</span><b>{{ $stats['all_total'] }}</b><span>lisensi</span>
+            <strong>Semua</strong><span>Pusat lisensi</span><b>{{ $stats['all_total'] }}</b><span>lisensi</span>
         </a>
         @foreach($products as $item)
             <a class="product {{ $product === $item->code ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $item->code, 'filter' => $filter, 'q' => $search])) }}">
@@ -75,6 +76,7 @@
         @endforeach
     </section>
 
+    <div class="section-head"><h2 class="section-title">Ringkasan</h2></div>
     <section class="stats" aria-label="Ringkasan lisensi">
         <a class="stat {{ $filter === 'trial_active' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'trial_active', 'q' => $search])) }}"><span>Trial aktif</span><strong>{{ $stats['trial_active'] }}</strong><small>{{ $stats['trial_not_activated'] }} belum aktif</small></a>
         <a class="stat {{ $filter === 'trial_expired' ? 'active' : '' }}" href="{{ route('admin.licenses.index', array_filter(['product' => $product, 'filter' => 'trial_expired', 'q' => $search])) }}"><span>Trial habis</span><strong>{{ $stats['trial_expired'] }}</strong><small>perlu follow up</small></a>
@@ -100,7 +102,7 @@
         <div class="panel-head"><strong>{{ $licenses->count() }} lisensi</strong><span>{{ $search !== '' ? 'Hasil: '.$search : 'Terbaru dulu' }}</span></div>
 
         @if($licenses->isEmpty())
-            <div class="empty"><strong>Tidak ada lisensi</strong>Coba kata lain atau ganti filter.</div>
+            <div class="empty"><div class="empty-mark">V</div><strong>Tidak ada lisensi</strong>Coba kata lain atau ganti filter.</div>
         @else
             <div class="cards">
                 @foreach($licenses as $license)
@@ -149,7 +151,7 @@
                 <div class="field"><label for="max_routers">Batas router</label><input id="max_routers" type="number" name="max_routers" min="1" value="{{ old('max_routers', 5) }}" required></div>
                 <div class="field"><label for="expires_at">Berakhir</label><input id="expires_at" type="date" name="expires_at" value="{{ old('expires_at') }}"></div>
             </div>
-            <div class="sub">Tanggal kosong mengikuti plan.</div>
+            <div class="sub">Produk katalog bisa dibuatkan lisensi. Integrasi validasi menyusul per produk.</div>
             <div class="form-actions"><button class="btn" type="button" data-close>Batal</button><button class="btn primary" type="submit">Buat</button></div>
         </form>
     </section>

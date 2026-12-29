@@ -9,6 +9,7 @@ use App\Models\Plan;
 use App\Models\Product;
 use App\Models\TrialRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class MultiProductCentralTest extends TestCase
@@ -201,5 +202,34 @@ class MultiProductCentralTest extends TestCase
         $this->assertSame('revoked', $license->fresh()->status);
         $this->assertSame('revoked', LicenseActivation::first()->status);
         $this->assertSame(2, LicenseAuditLog::where('license_id', $license->id)->count());
+    }
+
+
+    public function test_installation_binding_is_scoped_per_product(): void
+    {
+        $installation = (string) Str::uuid();
+        $netsight = Product::where('code', 'netsight')->firstOrFail();
+        $velonix = Product::where('code', 'velonix')->firstOrFail();
+        $velonix->update(['status' => 'integrated', 'trial_enabled' => true]);
+
+        foreach ([$netsight, $velonix] as $product) {
+            $plan = Plan::where('product_id', $product->id)->where('code', 'trial')->firstOrFail();
+            $license = License::create([
+                'product_id' => $product->id,
+                'plan_id' => $plan->id,
+                'customer_name' => $product->name.' Trial',
+                'license_key' => $product->key_prefix.'-BINDING-TEST',
+                'plan' => 'trial',
+                'status' => 'active',
+                'max_routers' => 5,
+            ]);
+
+            $this->postJson('/api/v1/products/'.$product->code.'/validate-license', [
+                'license_key' => $license->license_key,
+                'installation_id' => $installation,
+            ])->assertOk()->assertJsonPath('product_code', $product->code);
+        }
+
+        $this->assertSame(2, License::where('installation_id', $installation)->count());
     }
 }

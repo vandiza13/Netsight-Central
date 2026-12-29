@@ -28,3 +28,17 @@ Validasi mengembalikan `product_code`, `plan_code`, `entitlements`, dan `signatu
 ## Data
 
 Produk, plan, lisensi, trial, aktivasi, dan audit log terpisah. Lisensi Netsight lama dimigrasi tanpa mengubah key, expiry, binding, atau status.
+
+## Arsitektur
+
+Baca [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) sebelum mengubah skema, API, signature, atau status integrasi produk.
+
+## Test
+
+```bash
+php artisan test
+```
+
+## Deploy
+
+Backup database dan kode dulu. Build image bertanda commit, uji `/up` dan admin, baru cutover. Cloudflare Access tetap aktif. Rollback memakai image sebelumnya.
