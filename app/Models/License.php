@@ -23,6 +23,10 @@ class License extends Model
         'expires_at',
     ];
 
+    protected $hidden = [
+        'license_key',
+    ];
+
     protected $casts = [
         'max_routers' => 'integer',
         'first_activated_at' => 'datetime',
@@ -36,9 +40,23 @@ class License extends Model
         return $this->hasOne(TrialRequest::class);
     }
 
+    public function getMaskedLicenseKeyAttribute(): string
+    {
+        $key = (string) $this->license_key;
+        $suffix = substr($key, -4);
+
+        return $suffix === '' ? 'NS-••••' : 'NS-••••-'.$suffix;
+    }
+
     public function getIsExpiredAttribute(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();
+    }
+
+    public function getIsProblemAttribute(): bool
+    {
+        return in_array($this->status, ['suspended', 'revoked'], true)
+            || ($this->plan !== 'trial' && ($this->status === 'expired' || $this->is_expired));
     }
 
     public function getTrialStateAttribute(): string
@@ -68,8 +86,25 @@ class License extends Model
             'active' => 'Trial aktif',
             'not_activated' => 'Trial belum aktif',
             'expired' => 'Trial habis',
-            'converted' => 'Konversi',
+            'converted' => 'Paid',
             default => 'Paid',
         };
+    }
+
+    public function getStatusLabelAttribute(): string
+    {
+        if ($this->status === 'revoked') {
+            return 'Dicabut';
+        }
+
+        if ($this->status === 'suspended') {
+            return 'Suspend';
+        }
+
+        if ($this->trial_state === 'expired' || $this->status === 'expired' || $this->is_expired) {
+            return $this->plan === 'trial' ? 'Trial habis' : 'Habis';
+        }
+
+        return $this->trial_state_label;
     }
 }

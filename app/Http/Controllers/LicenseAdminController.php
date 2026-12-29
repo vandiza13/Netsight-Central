@@ -9,37 +9,72 @@ use Carbon\Carbon;
 
 class LicenseAdminController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Automatically mark active licenses as expired if they passed expires_at
         License::where('status', 'active')
             ->where('expires_at', '<', now())
             ->update(['status' => 'expired']);
 
-        $licenses = License::with('trialRequest')->orderBy('created_at', 'desc')->get();
+        $allLicenses = License::with('trialRequest')->orderBy('created_at', 'desc')->get();
+        $search = trim((string) $request->query('q', ''));
+        $filter = (string) $request->query('filter', 'all');
+        $allowedFilters = ['all', 'trial_active', 'trial_not_activated', 'trial_expired', 'paid', 'problem'];
+        if (! in_array($filter, $allowedFilters, true)) {
+            $filter = 'all';
+        }
+
+        $licenses = $allLicenses
+            ->filter(function (License $license) use ($filter) {
+                return match ($filter) {
+                    'trial_active' => $license->trial_state === 'active',
+                    'trial_not_activated' => $license->trial_state === 'not_activated',
+                    'trial_expired' => $license->trial_state === 'expired',
+                    'paid' => $license->plan !== 'trial' || $license->converted_at !== null,
+                    'problem' => $license->is_problem,
+                    default => true,
+                };
+            })
+            ->filter(function (License $license) use ($search) {
+                if ($search === '') {
+                    return true;
+                }
+
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    $license->customer_name,
+                    $license->target_domain,
+                    $license->target_ip,
+                    $license->installation_id,
+                    $license->masked_license_key,
+                    $license->trialRequest?->business_name,
+                    $license->trialRequest?->email,
+                    $license->trialRequest?->whatsapp,
+                ])));
+
+                return str_contains($haystack, mb_strtolower($search));
+            })
+            ->values();
 
         $stats = [
-            'total' => $licenses->count(),
-            'active' => $licenses->where('status', 'active')->count(),
-            'suspended' => $licenses->where('status', 'suspended')->count(),
-            'expired' => $licenses->where('status', 'expired')->count(),
-            'trial_active' => $licenses->where('trial_state', 'active')->count(),
-            'trial_not_activated' => $licenses->where('trial_state', 'not_activated')->count(),
-            'trial_expired' => $licenses->where('trial_state', 'expired')->count(),
-            'converted' => $licenses->where('trial_state', 'converted')->count(),
+            'total' => $allLicenses->count(),
+            'trial_active' => $allLicenses->where('trial_state', 'active')->count(),
+            'trial_not_activated' => $allLicenses->where('trial_state', 'not_activated')->count(),
+            'trial_expired' => $allLicenses->where('trial_state', 'expired')->count(),
+            'paid' => $allLicenses->filter(fn (License $license) => $license->plan !== 'trial' || $license->converted_at !== null)->count(),
+            'problem' => $allLicenses->where('is_problem', true)->count(),
+            'converted' => $allLicenses->where('trial_state', 'converted')->count(),
         ];
 
-        return view('admin.dashboard', compact('licenses', 'stats'));
+        return view('admin.dashboard', compact('licenses', 'stats', 'search', 'filter'));
     }
 
     public function store(Request $request)
     {
         $validator = \Illuminate\Support\Facades\Validator::make($request->all(), [
             'customer_name' => 'required|string|max:255',
-            'target_domain' => 'required|string|max:255',
+            'target_domain' => 'nullable|string|max:255',
             'target_ip' => 'nullable|string|max:45',
             'max_routers' => 'nullable|integer|min:1',
-            'expires_at' => 'required|date',
+            'expires_at' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
@@ -59,13 +94,13 @@ class LicenseAdminController extends Controller
                 'target_ip' => $validated['target_ip'] ?? null,
                 'max_routers' => $maxRouters,
                 'status' => 'active',
-                'expires_at' => Carbon::parse($validated['expires_at']),
+                'expires_at' => filled($validated['expires_at'] ?? null) ? Carbon::parse($validated['expires_at']) : null,
             ]);
         } catch (\Exception $e) {
             return redirect()->back()->withErrors(['error' => 'Database Error: ' . $e->getMessage()])->withInput();
         }
 
-        return redirect()->route('admin.licenses.index')->with('success', "License created successfully for {$license->customer_name}!");
+        return redirect()->route('admin.licenses.index')->with('success', "Lisensi {$license->customer_name} dibuat.");
     }
 
     public function toggleStatus($id)
@@ -164,7 +199,7 @@ class LicenseAdminController extends Controller
 
         $license->update($updateData);
 
-        return redirect()->route('admin.licenses.index')->with('success', "License updated successfully for {$license->customer_name}!");
+        return redirect()->route('admin.licenses.index')->with('success', "Lisensi {$license->customer_name} disimpan.");
     }
 
     public function revoke($id)
@@ -199,6 +234,6 @@ class LicenseAdminController extends Controller
         $name = $license->customer_name;
         $license->delete();
 
-        return redirect()->route('admin.licenses.index')->with('success', "License for {$name} deleted successfully!");
+        return redirect()->route('admin.licenses.index')->with('success', "Lisensi {$name} dihapus.");
     }
 }
