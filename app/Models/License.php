@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Schema;
 
 class License extends Model
@@ -124,6 +126,78 @@ class License extends Model
         return $suffix === '' ? $prefix.'-••••' : $prefix.'-••••-'.$suffix;
     }
 
+    public function getContactAttribute(): ?string
+    {
+        return $this->trialRequest?->email ?: $this->trialRequest?->whatsapp ?: $this->target_domain;
+    }
+
+    public function getActivationLimitAttribute(): int
+    {
+        return max(1, (int) ($this->effective_entitlements['max_installations'] ?? $this->planRecord?->max_installations ?? 1));
+    }
+
+    public function getActivationUsedAttribute(): int
+    {
+        $used = $this->relationLoaded('activations')
+            ? $this->activations->where('status', 'active')->count()
+            : $this->activations()->where('status', 'active')->count();
+
+        return min($this->activation_limit, max($used, $this->installation_id ? 1 : 0));
+    }
+
+    public function getLastCheckAtAttribute(): ?CarbonInterface
+    {
+        $activationSeen = $this->relationLoaded('activations')
+            ? $this->activations->max('last_seen_at')
+            : $this->activations()->max('last_seen_at');
+
+        if ($activationSeen) {
+            $activationSeen = $activationSeen instanceof CarbonInterface ? $activationSeen : Carbon::parse($activationSeen);
+            if (! $this->last_ping_at || $activationSeen->gt($this->last_ping_at)) {
+                return $activationSeen;
+            }
+        }
+
+        return $this->last_ping_at;
+    }
+
+    public function getLastCheckProblemAttribute(): bool
+    {
+        if ($this->status !== 'active' || ! $this->first_activated_at || $this->is_expired) {
+            return false;
+        }
+
+        return ! $this->last_check_at || $this->last_check_at->lt(now()->subDay());
+    }
+
+    public function getExpiryLabelAttribute(): string
+    {
+        if (! $this->expires_at) {
+            return $this->plan === 'trial' && ! $this->first_activated_at
+                ? 'Mulai saat aktivasi pertama'
+                : 'Lifetime';
+        }
+
+        $date = $this->expires_at->locale('id')->translatedFormat('d M Y');
+        if ($this->expires_at->isPast()) {
+            return $date.' · sudah berakhir';
+        }
+
+        $days = max(0, (int) ceil(now()->diffInHours($this->expires_at, false) / 24));
+
+        return $date.' · '.($days === 0 ? 'hari ini' : $days.' hari lagi');
+    }
+
+    public function getStatusToneAttribute(): string
+    {
+        return match (true) {
+            $this->status === 'revoked', $this->is_problem => 'red',
+            $this->needs_attention, $this->expires_soon, $this->last_check_problem => 'amber',
+            $this->status === 'active' => 'green',
+            default => 'blue',
+        };
+    }
+
     public function getIsExpiredAttribute(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();
@@ -140,6 +214,7 @@ class License extends Model
     public function getNeedsAttentionAttribute(): bool
     {
         return $this->is_problem
+            || $this->last_check_problem
             || $this->expires_soon
             || $this->trial_state === 'not_activated'
             || $this->trial_state === 'expired';

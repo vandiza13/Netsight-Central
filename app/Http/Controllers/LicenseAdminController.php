@@ -19,7 +19,7 @@ class LicenseAdminController extends Controller
             ->where('expires_at', '<', now())
             ->update(['status' => 'expired']);
 
-        $products = Product::with('plans')->orderBy('sort_order')->get();
+        $products = Product::with('plans')->orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")->orderBy('sort_order')->get();
         $product = (string) $request->query('product', 'all');
         if ($product !== 'all' && ! $products->contains('code', $product)) {
             $product = 'all';
@@ -39,7 +39,7 @@ class LicenseAdminController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $filter = (string) $request->query('filter', 'all');
-        $allowedFilters = ['all', 'attention', 'expiring_soon', 'trial_active', 'trial_not_activated', 'trial_expired', 'paid', 'problem'];
+        $allowedFilters = ['all', 'attention', 'trial', 'paid', 'expired', 'revoked', 'expiring_soon', 'trial_active', 'trial_not_activated', 'trial_expired', 'last_check_problem', 'problem'];
         if (! in_array($filter, $allowedFilters, true)) {
             $filter = 'all';
         }
@@ -51,7 +51,11 @@ class LicenseAdminController extends Controller
                     'expiring_soon' => $license->expires_soon,
                     'trial_active' => $license->trial_state === 'active',
                     'trial_not_activated' => $license->trial_state === 'not_activated',
+                    'trial' => $license->plan === 'trial' && $license->converted_at === null,
+                    'expired' => $license->status === 'expired' || $license->is_expired,
+                    'revoked' => $license->status === 'revoked',
                     'trial_expired' => $license->trial_state === 'expired',
+                    'last_check_problem' => $license->last_check_problem,
                     'paid' => $license->plan !== 'trial' || $license->converted_at !== null,
                     'problem' => $license->is_problem,
                     default => true,
@@ -94,6 +98,7 @@ class LicenseAdminController extends Controller
             'problem' => $scopedLicenses->where('is_problem', true)->count(),
             'attention' => $scopedLicenses->where('needs_attention', true)->count(),
             'expiring_soon' => $scopedLicenses->where('expires_soon', true)->count(),
+            'last_check_problem' => $scopedLicenses->where('last_check_problem', true)->count(),
             'converted' => $scopedLicenses->where('trial_state', 'converted')->count(),
         ];
 
@@ -165,10 +170,7 @@ class LicenseAdminController extends Controller
             return redirect()->back()->withErrors(['error' => 'Database Error: '.$e->getMessage()])->withInput();
         }
 
-        return redirect()->route('admin.licenses.index', [
-            'product' => $product->code,
-            'detail' => $license->id,
-        ])->with('success', "Lisensi {$product->name} untuk {$license->customer_name} dibuat.");
+        return redirect()->route('admin.licenses.show', $license->id)->with('success', "Lisensi {$product->name} untuk {$license->customer_name} dibuat.");
     }
 
     public function toggleStatus($id)
@@ -275,7 +277,7 @@ class LicenseAdminController extends Controller
             'status' => $license->status,
         ], 'admin', $request->ip());
 
-        return redirect()->route('admin.licenses.index', ['product' => $license->product_code])
+        return redirect()->route('admin.licenses.show', $license->id)
             ->with('success', "Lisensi {$license->customer_name} disimpan.");
     }
 
@@ -288,7 +290,7 @@ class LicenseAdminController extends Controller
             'product_code' => $license->product_code,
         ], 'admin', $request->ip());
 
-        return redirect()->route('admin.licenses.index', ['product' => $license->product_code])
+        return redirect()->route('admin.licenses.show', $license->id)
             ->with('success', 'Lisensi dicabut.');
     }
 
@@ -316,7 +318,7 @@ class LicenseAdminController extends Controller
             'product_code' => $license->product_code,
         ], 'admin', $request->ip());
 
-        return redirect()->route('admin.licenses.index', ['product' => $license->product_code])
+        return redirect()->route('admin.licenses.show', $license->id)
             ->with('success', 'Trial jadi Paid.');
     }
 
@@ -333,5 +335,128 @@ class LicenseAdminController extends Controller
 
         return redirect()->route('admin.licenses.index', ['product' => $productCode])
             ->with('success', "Lisensi {$name} dihapus.");
+    }
+
+    public function show($id)
+    {
+        $license = License::with([
+            'product', 'planRecord', 'trialRequest',
+            'activations' => fn ($query) => $query->latest('last_seen_at'),
+            'auditLogs' => fn ($query) => $query->latest(),
+        ])->withCount('activations')->findOrFail($id);
+        $products = Product::with('plans')
+            ->orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")
+            ->orderBy('sort_order')->get();
+
+        return view('admin.license-detail', compact('license', 'products'));
+    }
+
+    public function releaseInstallation(Request $request, $id)
+    {
+        $license = License::with('product')->findOrFail($id);
+
+        if (! $license->installation_id) {
+            return redirect()->route('admin.licenses.show', $license->id)
+                ->withErrors(['error' => 'Belum ada instalasi terikat.']);
+        }
+
+        $installationId = $license->installation_id;
+        $license->activations()
+            ->where('installation_id', $installationId)
+            ->where('status', 'active')
+            ->update(['status' => 'released']);
+        $license->update(['installation_id' => null]);
+        LicenseAuditLog::record($license, 'license.installation_released', [
+            'product_code' => $license->product_code,
+            'installation_id' => $installationId,
+        ], 'admin', $request->ip());
+
+        return redirect()->route('admin.licenses.show', $license->id)
+            ->with('success', 'Instalasi dilepas. Lisensi tetap aktif.');
+    }
+
+    public function customers(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+        $licenses = License::with(['product', 'planRecord', 'trialRequest', 'activations'])
+            ->latest()->get();
+        $customers = $licenses
+            ->groupBy(fn (License $license) => mb_strtolower(trim($license->customer_name)))
+            ->map(function ($items) {
+                $first = $items->first();
+
+                return [
+                    'name' => $first->customer_name,
+                    'contact' => $items->map->contact->filter()->first(),
+                    'licenses' => $items->sortByDesc('created_at')->values(),
+                    'products' => $items->map->product_name->unique()->values(),
+                    'attention' => $items->where('needs_attention', true)->count(),
+                    'last_check_at' => $items->map->last_check_at->filter()->max(),
+                ];
+            })
+            ->filter(function ($customer) use ($search) {
+                if ($search === '') {
+                    return true;
+                }
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    $customer['name'], $customer['contact'],
+                    $customer['products']->implode(' '),
+                    $customer['licenses']->map->masked_license_key->implode(' '),
+                ])));
+
+                return str_contains($haystack, mb_strtolower($search));
+            })
+            ->sortBy(fn ($customer) => [$customer['attention'] > 0 ? 0 : 1, mb_strtolower($customer['name'])])
+            ->values();
+        $products = Product::with('plans')
+            ->orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")
+            ->orderBy('sort_order')->get();
+
+        return view('admin.customers', compact('customers', 'search', 'products'));
+    }
+
+    public function products()
+    {
+        $products = Product::with(['plans', 'licenses'])
+            ->orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")
+            ->orderBy('sort_order')->get();
+
+        return view('admin.products', compact('products'));
+    }
+
+    public function activity(Request $request)
+    {
+        $search = trim((string) $request->query('q', ''));
+        $product = (string) $request->query('product', 'all');
+        $action = (string) $request->query('action', 'all');
+        $products = Product::orderByRaw("case when integration_status = 'integrated' then 0 else 1 end")
+            ->orderBy('sort_order')->get();
+        if ($product !== 'all' && ! $products->contains('code', $product)) {
+            $product = 'all';
+        }
+        $actions = LicenseAuditLog::query()->distinct()->orderBy('action')->pluck('action');
+        if ($action !== 'all' && ! $actions->contains($action)) {
+            $action = 'all';
+        }
+
+        $logs = LicenseAuditLog::with(['product', 'license.trialRequest'])
+            ->when($product !== 'all', fn ($query) => $query->whereHas('product', fn ($q) => $q->where('code', $product)))
+            ->when($action !== 'all', fn ($query) => $query->where('action', $action))
+            ->latest()->limit(300)->get()
+            ->filter(function (LicenseAuditLog $log) use ($search) {
+                if ($search === '') {
+                    return true;
+                }
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    $log->license?->customer_name,
+                    $log->license?->contact,
+                    $log->product?->name,
+                    $log->action,
+                ])));
+
+                return str_contains($haystack, mb_strtolower($search));
+            })->values();
+
+        return view('admin.activity', compact('logs', 'products', 'product', 'actions', 'action', 'search'));
     }
 }

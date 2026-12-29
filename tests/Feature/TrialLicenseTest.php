@@ -228,7 +228,7 @@ class TrialLicenseTest extends TestCase
         ]);
 
         $this->post("/admin/licenses/{$trial->id}/convert-to-paid", [], $this->authHeaders())
-            ->assertRedirect('/admin/licenses?product=netsight');
+            ->assertRedirect('/admin/licenses/'.$trial->id);
 
         $trial->refresh();
         $this->assertSame('paid', $trial->plan);
@@ -289,7 +289,7 @@ class TrialLicenseTest extends TestCase
         $this->post("/admin/licenses/{$active->id}/toggle-status", [], $this->authHeaders())
             ->assertOk()->assertJsonPath('status', 'suspended');
         $this->post("/admin/licenses/{$active->id}/revoke", [], $this->authHeaders())
-            ->assertRedirect('/admin/licenses?product=netsight');
+            ->assertRedirect('/admin/licenses/'.$active->id);
         $this->assertSame('revoked', $active->fresh()->status);
     }
 
