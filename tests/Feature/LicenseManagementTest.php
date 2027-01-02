@@ -67,7 +67,7 @@ class LicenseManagementTest extends TestCase
 
         $license = License::first();
         $this->assertNotNull($license->license_key);
-        $this->assertStringStartsWith('NS-2026-', $license->license_key);
+        $this->assertStringStartsWith('NS-'.now()->format('Y').'-', $license->license_key);
     }
 
     public function test_can_toggle_license_status(): void

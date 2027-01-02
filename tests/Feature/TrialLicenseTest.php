@@ -62,6 +62,67 @@ class TrialLicenseTest extends TestCase
         ]);
     }
 
+
+    public function test_dashboard_trial_binds_installation_and_machine_and_retry_recovers_same_key(): void
+    {
+        config(['services.resend.key' => null]);
+        $installationId = (string) Str::uuid();
+        $fingerprint = hash('sha256', 'machine-a');
+        $payload = $this->payload([
+            'installation_id' => $installationId,
+            'machine_fingerprint' => $fingerprint,
+        ]);
+
+        $first = $this->postJson('/api/v1/trial-requests', $payload)->assertCreated();
+        $key = $first->json('license_key');
+        $this->assertDatabaseHas('trial_requests', [
+            'installation_id' => $installationId,
+            'machine_fingerprint' => $fingerprint,
+        ]);
+        $this->assertDatabaseHas('licenses', [
+            'license_key' => $key,
+            'installation_id' => $installationId,
+            'first_activated_at' => null,
+            'expires_at' => null,
+        ]);
+
+        $retry = $this->postJson('/api/v1/trial-requests', $payload)
+            ->assertCreated()
+            ->assertJsonPath('license_key', $key)
+            ->assertJsonPath('recovered', true);
+        $this->assertSame(1, License::count());
+        $this->assertSame(1, TrialRequest::count());
+
+        $this->postJson('/api/v1/trial-requests', $this->payload([
+            'business_name' => 'Usaha Lain',
+            'whatsapp' => '0813-0000-0000',
+            'email' => 'lain@example.net',
+            'installation_id' => (string) Str::uuid(),
+            'machine_fingerprint' => $fingerprint,
+        ]))->assertStatus(409)->assertJsonMissingPath('license_key');
+        $this->assertSame(1, License::count());
+    }
+
+    public function test_expired_dashboard_trial_is_not_recovered_or_reset(): void
+    {
+        config(['services.resend.key' => null]);
+        $payload = $this->payload([
+            'installation_id' => (string) Str::uuid(),
+            'machine_fingerprint' => hash('sha256', 'machine-expired'),
+        ]);
+        $key = $this->postJson('/api/v1/trial-requests', $payload)->json('license_key');
+        License::where('license_key', $key)->update([
+            'first_activated_at' => now()->subDays(31),
+            'expires_at' => now()->subDay(),
+            'status' => 'expired',
+        ]);
+
+        $this->postJson('/api/v1/trial-requests', $payload)
+            ->assertStatus(409)
+            ->assertJsonMissingPath('license_key');
+        $this->assertSame(1, License::count());
+    }
+
     public function test_duplicate_by_email_whatsapp_or_business_does_not_issue_new_key(): void
     {
         $this->postJson('/api/v1/trial-requests', $this->payload())->assertCreated();

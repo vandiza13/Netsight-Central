@@ -17,6 +17,8 @@ class TrialRequest extends Model
         'email',
         'email_status',
         'ip_address',
+        'installation_id',
+        'machine_fingerprint',
     ];
 
     protected static function booted(): void

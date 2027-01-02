@@ -37,15 +37,21 @@ class TrialRequestController extends Controller
         $businessName = trim((string) $request->input('business_name', ''));
         $email = Str::lower(trim((string) $request->input('email', '')));
         $whatsapp = self::normalizeWhatsapp((string) $request->input('whatsapp', ''));
+        $installationId = trim((string) $request->input('installation_id', '')) ?: null;
+        $machineFingerprint = Str::lower(trim((string) $request->input('machine_fingerprint', ''))) ?: null;
 
         $validator = Validator::make([
             'business_name' => $businessName,
             'whatsapp' => $whatsapp,
             'email' => $email,
+            'installation_id' => $installationId,
+            'machine_fingerprint' => $machineFingerprint,
         ], [
             'business_name' => ['required', 'string', 'min:2', 'max:255'],
             'whatsapp' => ['required', 'regex:/^628\d{7,13}$/'],
             'email' => ['required', 'email', 'max:255'],
+            'installation_id' => ['nullable', 'uuid'],
+            'machine_fingerprint' => ['nullable', 'regex:/^[a-f0-9]{64}$/'],
         ]);
 
         if ($validator->fails()) {
@@ -69,16 +75,40 @@ class TrialRequestController extends Controller
             return response()->json(['message' => 'Data belum valid.'], 422)
                 ->header('Cache-Control', 'no-store');
         }
-        $duplicate = TrialRequest::query()
+        $existing = TrialRequest::query()
+            ->with('license')
             ->where('product_id', $product->id)
-            ->where(function ($query) use ($email, $whatsapp, $businessNormalized) {
+            ->where(function ($query) use ($email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint) {
                 $query->where('email', $email)
                     ->orWhere('whatsapp', $whatsapp)
                     ->orWhere('business_name_normalized', $businessNormalized);
+                if ($installationId) {
+                    $query->orWhere('installation_id', $installationId);
+                }
+                if ($machineFingerprint) {
+                    $query->orWhere('machine_fingerprint', $machineFingerprint);
+                }
             })
-            ->exists();
+            ->first();
 
-        if ($duplicate) {
+        if ($existing) {
+            $sameInstallation = $installationId && $existing->installation_id === $installationId;
+            $sameMachine = $machineFingerprint && $existing->machine_fingerprint === $machineFingerprint;
+            $sameIdentity = $existing->email === $email
+                && $existing->whatsapp === $whatsapp
+                && $existing->business_name_normalized === $businessNormalized;
+            $license = $existing->license;
+            $recoverable = $license
+                && $license->plan === 'trial'
+                && $license->status === 'active'
+                && ($license->expires_at === null || $license->expires_at->isFuture());
+
+            // Retry sesudah respons hilang mengembalikan kunci yang sama.
+            // Trial tidak dibuat ulang dan masa aktif tidak direset.
+            if (($sameInstallation || $sameMachine) && $sameIdentity && $recoverable) {
+                return $this->trialResponse($product, $license, $existing->email_status, true);
+            }
+
             return $this->duplicateResponse();
         }
 
@@ -94,7 +124,9 @@ class TrialRequestController extends Controller
                 $emailStatus,
                 $request,
                 $product,
-                $trialPlan
+                $trialPlan,
+                $installationId,
+                $machineFingerprint
             ) {
                 $license = License::create([
                     'product_id' => $product->id,
@@ -107,6 +139,7 @@ class TrialRequestController extends Controller
                     'max_routers' => (int) config('netsight.trial_max_routers', 5),
                     'status' => 'active',
                     'expires_at' => null,
+                    'installation_id' => $installationId,
                 ]);
 
                 $trialRequest = TrialRequest::create([
@@ -118,6 +151,8 @@ class TrialRequestController extends Controller
                     'email' => $email,
                     'email_status' => $emailStatus,
                     'ip_address' => $request->ip(),
+                    'installation_id' => $installationId,
+                    'machine_fingerprint' => $machineFingerprint,
                 ]);
 
                 LicenseAuditLog::record($license, 'trial.requested', [
@@ -148,14 +183,7 @@ class TrialRequestController extends Controller
             )->afterCommit();
         }
 
-        return response()->json([
-            'message' => 'Trial siap.',
-            'product_code' => $product->code,
-            'license_key' => $license->license_key,
-            'expires_after_activation_days' => (int) ($trialPlan?->trial_days ?: config('netsight.trial_days', 30)),
-            'install_command' => $installCommand,
-            'email_status' => $emailStatus,
-        ], 201)->header('Cache-Control', 'no-store');
+        return $this->trialResponse($product, $license, $emailStatus, false, $trialPlan);
     }
 
     public static function normalizeWhatsapp(string $value): string
@@ -181,6 +209,21 @@ class TrialRequestController extends Controller
         $normalized = preg_replace('/^(pt|cv|ud)\s+/', '', $normalized) ?? $normalized;
 
         return $normalized;
+    }
+
+    private function trialResponse(Product $product, License $license, string $emailStatus, bool $recovered, ?Plan $trialPlan = null): JsonResponse
+    {
+        $trialPlan ??= $product->plans->firstWhere('code', 'trial');
+
+        return response()->json([
+            'message' => 'Trial siap.',
+            'product_code' => $product->code,
+            'license_key' => $license->license_key,
+            'expires_after_activation_days' => (int) ($trialPlan?->trial_days ?: config('netsight.trial_days', 30)),
+            'install_command' => sprintf((string) config('netsight.install_command'), $license->license_key),
+            'email_status' => $emailStatus,
+            'recovered' => $recovered,
+        ], 201)->header('Cache-Control', 'no-store');
     }
 
     private function duplicateResponse(): JsonResponse
