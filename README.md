@@ -23,7 +23,7 @@ POST /api/v1/products/{product_code}/validate-license
 POST /api/v1/products/{product_code}/trial-requests
 ```
 
-Validasi mengembalikan `product_code`, `plan_code`, `entitlements`, dan `signature_v2`. Signature lama hanya untuk Netsight.
+Validasi mengembalikan `product_code`, `plan_code`, `entitlements`, dan `signature_v2`. Signature lama tidak diterbitkan lagi. Trial wajib `installation_id` dan `machine_fingerprint` dari dashboard instalasi yang sudah terpasang, dan kunci trial yang belum aktivasi lewat 30 hari kedaluwarsa.
 
 ## Data
 

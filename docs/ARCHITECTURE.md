@@ -37,11 +37,11 @@ POST /api/v1/products/{product_code}/trial-requests
 
 Validasi produk menolak key dari produk lain. Payload produk berisi `product_code`, `plan_code`, `entitlements`, status, expiry, binding, hash key, dan timestamp. Seluruh payload ditandatangani RSA SHA256 sebagai `signature_v2`.
 
-Payload lama Netsight tetap delapan field persis agar client lama tidak rusak. Field produk tidak dimasukkan ke payload lama.
+Payload lama Netsight tetap delapan field persis agar client lama tidak rusak. Field produk tidak dimasukkan ke payload lama. Hanya `signature_v2` yang diterbitkan; kegagalan sign adalah error 500 fail closed sebelum aktivasi dikonsumsi. IP klien diambil dari koneksi, field `ip` body diabaikan. Endpoint trial dan validasi punya rate limit per IP, trial juga per WhatsApp.
 
 ## Aktivasi dan expiry
 
-Trial mulai saat aktivasi pertama, bukan saat key dibuat. Aktivasi pertama mengikat `installation_id`. Instalasi lain ditolak. Konversi ke paid tidak mengganti key atau binding.
+Trial hanya dibuat dari dashboard instalasi yang sudah terpasang dengan `installation_id` dan `machine_fingerprint` wajib. Trial mulai saat aktivasi pertama, bukan saat key dibuat, dan kunci yang belum aktivasi lewat 30 hari sejak dibuat kedaluwarsa. Aktivasi pertama tidak menimpa binding yang sudah terisi; instalasi atau mesin lain ditolak bila fingerprint tersimpan dan dikirim. Konversi ke paid tidak mengganti key atau binding. Admin melepas instalasi juga melepas fingerprint lama.
 
 Expiry paid mengikuti `licenses.expires_at`. Nilai kosong pada paid berarti lifetime. Plan tidak menimpa expiry lisensi yang sudah dibuat.
 

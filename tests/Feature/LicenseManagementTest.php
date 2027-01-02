@@ -136,7 +136,8 @@ class LicenseManagementTest extends TestCase
         ]);
 
         $license = $license->fresh();
-        $this->assertEquals('10.20.30.40', $license->last_ping_ip);
+        // Field ip body diabaikan; IP dari koneksi test.
+        $this->assertEquals('127.0.0.1', $license->last_ping_ip);
         $this->assertNotNull($license->last_ping_at);
     }
 

@@ -21,12 +21,27 @@ class TrialRequestController extends Controller
 {
     public function store(Request $request, ?string $productCode = null): JsonResponse
     {
+        // Tipe diperiksa sebelum cast apa pun: array/angka/bool dari JSON
+        // tidak boleh berubah jadi string "Array" atau memicu error 500.
+        $typeErrors = [];
+        foreach (['business_name', 'whatsapp', 'email', 'website', 'product_code', 'installation_id', 'machine_fingerprint'] as $field) {
+            if ($request->exists($field) && $request->input($field) !== null && ! is_string($request->input($field))) {
+                $typeErrors[$field] = ['Format data tidak valid.'];
+            }
+        }
+        if ($typeErrors !== []) {
+            return response()->json([
+                'message' => 'Data belum valid.',
+                'errors' => $typeErrors,
+            ], 422)->header('Cache-Control', 'no-store');
+        }
+
         if (filled($request->input('website'))) {
             return response()->json(['message' => 'Trial siap.'], 201)
                 ->header('Cache-Control', 'no-store');
         }
 
-        $requestedProduct = strtolower(trim((string) ($productCode ?: $request->input('product_code', config('central.default_product', 'netsight')))));
+        $requestedProduct = strtolower(trim($productCode ?: ($request->input('product_code') ?: (string) config('central.default_product', 'netsight'))));
         $product = Product::with('plans')->where('code', $requestedProduct)->first();
         if (! $product || ! $product->trial_enabled || $product->integration_status !== 'integrated') {
             return response()->json(['message' => 'Trial produk ini belum tersedia.'], 422)
@@ -34,11 +49,11 @@ class TrialRequestController extends Controller
         }
         $trialPlan = $product->plans->firstWhere('code', 'trial');
 
-        $businessName = trim((string) $request->input('business_name', ''));
-        $email = Str::lower(trim((string) $request->input('email', '')));
-        $whatsapp = self::normalizeWhatsapp((string) $request->input('whatsapp', ''));
-        $installationId = trim((string) $request->input('installation_id', '')) ?: null;
-        $machineFingerprint = Str::lower(trim((string) $request->input('machine_fingerprint', ''))) ?: null;
+        $businessName = trim($request->input('business_name') ?? '');
+        $email = Str::lower(trim($request->input('email') ?? ''));
+        $whatsapp = self::normalizeWhatsapp($request->input('whatsapp') ?? '');
+        $installationId = Str::lower(trim($request->input('installation_id') ?? '')) ?: null;
+        $machineFingerprint = Str::lower(trim($request->input('machine_fingerprint') ?? '')) ?: null;
 
         $validator = Validator::make([
             'business_name' => $businessName,
@@ -50,8 +65,10 @@ class TrialRequestController extends Controller
             'business_name' => ['required', 'string', 'min:2', 'max:255'],
             'whatsapp' => ['required', 'regex:/^628\d{7,13}$/'],
             'email' => ['required', 'email', 'max:255'],
-            'installation_id' => ['nullable', 'uuid'],
-            'machine_fingerprint' => ['nullable', 'regex:/^[a-f0-9]{64}$/'],
+            // Trial hanya dari dashboard instalasi yang sudah terpasang.
+            // Landing diarahkan install dulu, bukan membuat kunci lepas.
+            'installation_id' => ['required', 'uuid'],
+            'machine_fingerprint' => ['required', 'regex:/^[a-f0-9]{64}$/'],
         ]);
 
         if ($validator->fails()) {
@@ -61,52 +78,44 @@ class TrialRequestController extends Controller
             ], 422)->header('Cache-Control', 'no-store');
         }
 
-        $rateKey = 'trial-request:'.$product->code.':'.hash('sha256', $request->ip().'|'.$email);
-        $maxAttempts = max(1, (int) config('netsight.trial_rate_limit', 5));
-        if (RateLimiter::tooManyAttempts($rateKey, $maxAttempts)) {
+        // Tiga lapis: IP+email lama, IP global (rotasi email/WA tidak lolos),
+        // dan per WhatsApp (rotasi IP tidak lolos).
+        $rateLimits = [
+            'trial-request:'.$product->code.':'.hash('sha256', $request->ip().'|'.$email)
+                => max(1, (int) config('netsight.trial_rate_limit', 5)),
+            'trial-request-ip:'.hash('sha256', (string) $request->ip())
+                => max(1, (int) config('netsight.trial_ip_rate_limit', 20)),
+            'trial-request-whatsapp:'.$product->code.':'.hash('sha256', $whatsapp)
+                => max(1, (int) config('netsight.trial_whatsapp_rate_limit', 5)),
+        ];
+        $retryAfter = 0;
+        foreach ($rateLimits as $rateKey => $maxAttempts) {
+            if (RateLimiter::tooManyAttempts($rateKey, $maxAttempts)) {
+                $retryAfter = max($retryAfter, RateLimiter::availableIn($rateKey));
+            }
+        }
+        if ($retryAfter > 0) {
             return response()->json(['message' => 'Terlalu banyak percobaan. Coba lagi nanti.'], 429)
-                ->header('Retry-After', (string) RateLimiter::availableIn($rateKey))
+                ->header('Retry-After', (string) $retryAfter)
                 ->header('Cache-Control', 'no-store');
         }
-        RateLimiter::hit($rateKey, 3600);
+        foreach (array_keys($rateLimits) as $rateKey) {
+            RateLimiter::hit($rateKey, 3600);
+        }
 
         $businessNormalized = self::normalizeBusinessName($businessName);
         if ($businessNormalized === '') {
             return response()->json(['message' => 'Data belum valid.'], 422)
                 ->header('Cache-Control', 'no-store');
         }
-        $existing = TrialRequest::query()
-            ->with('license')
-            ->where('product_id', $product->id)
-            ->where(function ($query) use ($email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint) {
-                $query->where('email', $email)
-                    ->orWhere('whatsapp', $whatsapp)
-                    ->orWhere('business_name_normalized', $businessNormalized);
-                if ($installationId) {
-                    $query->orWhere('installation_id', $installationId);
-                }
-                if ($machineFingerprint) {
-                    $query->orWhere('machine_fingerprint', $machineFingerprint);
-                }
-            })
-            ->first();
+        $existing = $this->findExistingTrial($product, $email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint);
 
         if ($existing) {
-            $sameInstallation = $installationId && $existing->installation_id === $installationId;
-            $sameMachine = $machineFingerprint && $existing->machine_fingerprint === $machineFingerprint;
-            $sameIdentity = $existing->email === $email
-                && $existing->whatsapp === $whatsapp
-                && $existing->business_name_normalized === $businessNormalized;
-            $license = $existing->license;
-            $recoverable = $license
-                && $license->plan === 'trial'
-                && $license->status === 'active'
-                && ($license->expires_at === null || $license->expires_at->isFuture());
-
-            // Retry sesudah respons hilang mengembalikan kunci yang sama.
-            // Trial tidak dibuat ulang dan masa aktif tidak direset.
-            if (($sameInstallation || $sameMachine) && $sameIdentity && $recoverable) {
-                return $this->trialResponse($product, $license, $existing->email_status, true);
+            // Retry sesudah respons hilang mengembalikan kunci yang sama hanya
+            // bila identitas dan kedua binding persis sama. Trial tidak dibuat
+            // ulang dan masa aktif tidak direset.
+            if ($this->canRecover($existing, $email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint)) {
+                return $this->recoveredResponse($request, $product, $existing);
             }
 
             return $this->duplicateResponse();
@@ -158,12 +167,20 @@ class TrialRequestController extends Controller
                 LicenseAuditLog::record($license, 'trial.requested', [
                     'product_code' => $product->code,
                     'plan_code' => 'trial',
+                    'installation_id' => $installationId,
                 ], 'public', $request->ip());
 
                 return [$license, $trialRequest];
             });
         } catch (QueryException $e) {
             if (self::isUniqueViolation($e)) {
+                // Retry konkuren: pemenang transaksi lain mungkin baru commit.
+                // Kembalikan kunci yang sama hanya bila identitas+binding sama.
+                $winner = $this->findExistingTrial($product, $email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint);
+                if ($winner && $this->canRecover($winner, $email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint)) {
+                    return $this->recoveredResponse($request, $product, $winner);
+                }
+
                 return $this->duplicateResponse();
             }
             throw $e;
@@ -184,6 +201,62 @@ class TrialRequestController extends Controller
         }
 
         return $this->trialResponse($product, $license, $emailStatus, false, $trialPlan);
+    }
+
+    private function findExistingTrial(Product $product, string $email, string $whatsapp, string $businessNormalized, string $installationId, string $machineFingerprint): ?TrialRequest
+    {
+        return TrialRequest::query()
+            ->with('license')
+            ->where('product_id', $product->id)
+            ->where(function ($query) use ($email, $whatsapp, $businessNormalized, $installationId, $machineFingerprint) {
+                $query->where('email', $email)
+                    ->orWhere('whatsapp', $whatsapp)
+                    ->orWhere('business_name_normalized', $businessNormalized)
+                    ->orWhereRaw('LOWER(CAST(installation_id AS TEXT)) = ?', [$installationId])
+                    ->orWhereRaw('LOWER(CAST(machine_fingerprint AS TEXT)) = ?', [$machineFingerprint]);
+            })
+            ->first();
+    }
+
+    private function canRecover(TrialRequest $existing, string $email, string $whatsapp, string $businessNormalized, string $installationId, string $machineFingerprint): bool
+    {
+        $license = $existing->license;
+
+        return $existing->email === $email
+            && $existing->whatsapp === $whatsapp
+            && $existing->business_name_normalized === $businessNormalized
+            && Str::lower((string) $existing->installation_id) === $installationId
+            && Str::lower((string) $existing->machine_fingerprint) === $machineFingerprint
+            && $license
+            && $license->plan === 'trial'
+            && $license->status === 'active'
+            && ($license->expires_at === null || $license->expires_at->isFuture())
+            && ! self::staleUnactivatedTrial($license, $existing);
+    }
+
+    private function recoveredResponse(Request $request, Product $product, TrialRequest $existing): JsonResponse
+    {
+        LicenseAuditLog::record($existing->license, 'trial.recovered', [
+            'product_code' => $product->code,
+            'plan_code' => 'trial',
+            'installation_id' => Str::lower((string) $existing->installation_id),
+        ], 'public', $request->ip());
+
+        return $this->trialResponse($product, $existing->license, $existing->email_status, true);
+    }
+
+    public static function staleUnactivatedTrial(License $license, ?TrialRequest $trialRequest = null): bool
+    {
+        if ($license->plan !== 'trial' || $license->first_activated_at !== null) {
+            return false;
+        }
+
+        $createdAt = collect([$license->created_at, $trialRequest?->created_at])
+            ->filter()
+            ->min();
+
+        // Tepat 30 hari masih boleh; lewat dari itu kunci belum aktivasi mati.
+        return $createdAt !== null && $createdAt->lt(now()->subDays(30));
     }
 
     public static function normalizeWhatsapp(string $value): string

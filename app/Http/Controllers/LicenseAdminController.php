@@ -369,7 +369,7 @@ class LicenseAdminController extends Controller
 
     public function releaseInstallation(Request $request, $id)
     {
-        $license = License::with('product')->findOrFail($id);
+        $license = License::with(['product', 'trialRequest'])->findOrFail($id);
 
         if (! $license->installation_id) {
             return redirect()->route('admin.licenses.show', $license->id)
@@ -382,9 +382,14 @@ class LicenseAdminController extends Controller
             ->where('status', 'active')
             ->update(['status' => 'released']);
         $license->update(['installation_id' => null]);
+        // Pindah mesin yang disetujui admin juga melepas fingerprint lama,
+        // supaya validasi mesin baru tidak tertahan binding trial awal.
+        $fingerprintReleased = (bool) $license->trialRequest?->machine_fingerprint;
+        $license->trialRequest?->update(['machine_fingerprint' => null]);
         LicenseAuditLog::record($license, 'license.installation_released', [
             'product_code' => $license->product_code,
             'installation_id' => $installationId,
+            'machine_fingerprint_released' => $fingerprintReleased,
         ], 'admin', $request->ip());
 
         return redirect()->route('admin.licenses.show', $license->id)

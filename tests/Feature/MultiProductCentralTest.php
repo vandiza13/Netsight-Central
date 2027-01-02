@@ -154,14 +154,19 @@ class MultiProductCentralTest extends TestCase
             'business_name' => 'BimaNet',
             'whatsapp' => '081234567890',
             'email' => 'admin@bimanet.id',
+            'installation_id' => (string) Str::uuid(),
+            'machine_fingerprint' => hash('sha256', 'machine-bimanet'),
         ];
 
         $this->postJson('/api/v1/products/netsight/trial-requests', $payload)
             ->assertCreated()
             ->assertJsonPath('product_code', 'netsight');
 
-        $this->postJson('/api/v1/products/netsight/trial-requests', $payload)
-            ->assertStatus(409);
+        // Identitas sama tetapi binding lain bukan retry: duplikat.
+        $this->postJson('/api/v1/products/netsight/trial-requests', array_merge($payload, [
+            'installation_id' => (string) Str::uuid(),
+            'machine_fingerprint' => hash('sha256', 'machine-bimanet-lain'),
+        ]))->assertStatus(409);
 
         $this->postJson('/api/v1/products/velonix/trial-requests', $payload)
             ->assertUnprocessable();
